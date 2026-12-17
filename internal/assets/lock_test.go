@@ -74,6 +74,43 @@ func TestCheckLockDetectsDrift(t *testing.T) {
 	}
 }
 
+// TestCheckLockIgnoresCaches verifies interpreter caches and dotfiles that
+// regenerate under asset dirs are not reported as unlisted extensions —
+// sync-assets.sh excludes them from the canonical tree, so they can never
+// be lock-owned assets.
+func TestCheckLockIgnoresCaches(t *testing.T) {
+	base := t.TempDir()
+	if _, err := Materialize(base); err != nil {
+		t.Fatalf("Materialize() error = %v", err)
+	}
+	if err := WriteLock(base); err != nil {
+		t.Fatalf("WriteLock() error = %v", err)
+	}
+	skillDir := filepath.Join(base, "skills", "adr")
+	if err := os.MkdirAll(filepath.Join(skillDir, "__pycache__"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{
+		"__pycache__/adr.cpython-314.pyc",
+		"adr.pyc",
+		".DS_Store",
+	} {
+		if err := os.WriteFile(filepath.Join(skillDir, filepath.FromSlash(rel)), []byte("junk"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "local-notes.txt"), []byte("notes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, _, unlisted, _, err := CheckLock(base)
+	if err != nil {
+		t.Fatalf("CheckLock() error = %v", err)
+	}
+	if len(unlisted) != 1 || unlisted[0] != "skills/adr/local-notes.txt" {
+		t.Fatalf("unlisted = %v", unlisted)
+	}
+}
+
 // TestLoadLockDropsNonLocalKeys verifies a tampered lock cannot carry keys
 // that would escape the project when joined — they are dropped at load.
 func TestLoadLockDropsNonLocalKeys(t *testing.T) {

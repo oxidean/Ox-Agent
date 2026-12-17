@@ -144,7 +144,19 @@ func CheckLock(base string) (missing, changed, unlisted, stale []string, err err
 	for _, dir := range dirs {
 		root := filepath.Join(base, dir)
 		_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-			if err != nil || info.IsDir() {
+			if err != nil {
+				return nil
+			}
+			// sync-assets.sh never ships dotfiles, __pycache__ contents,
+			// or .pyc bytecode — interpreter caches regenerate on every
+			// skill run — so none can be a meaningful unlisted asset.
+			if info.IsDir() {
+				if info.Name() == "__pycache__" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if strings.HasPrefix(info.Name(), ".") || strings.HasSuffix(info.Name(), ".pyc") {
 				return nil
 			}
 			rel, err := filepath.Rel(base, path)
