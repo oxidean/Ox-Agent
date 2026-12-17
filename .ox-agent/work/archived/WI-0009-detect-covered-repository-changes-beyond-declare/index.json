@@ -2,10 +2,9 @@
   "schema_version": 1,
   "id": "WI-0009",
   "title": "Detect covered repository changes beyond declared artifacts",
-  "state": "blocked",
+  "state": "archived",
   "profile": "normal",
   "current_stage": "implementation",
-  "blocked_from": "implementing",
   "created_at": "2026-11-22T21:36:18Z",
-  "updated_at": "2026-11-22T21:53:55Z"
+  "updated_at": "2026-12-17T18:41:40Z"
 }
