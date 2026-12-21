@@ -2,8 +2,9 @@
   "schema_version": 1,
   "id": "WI-0012",
   "title": "Cap packet prior_outputs and add runtime runs retention",
-  "state": "intake",
+  "state": "discovering",
   "profile": "normal",
-  "current_stage": "intake",
-  "created_at": "2026-12-21T13:25:12Z"
+  "current_stage": "discovery",
+  "created_at": "2026-12-21T13:25:12Z",
+  "updated_at": "2026-12-21T13:49:45Z"
 }
