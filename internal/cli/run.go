@@ -100,6 +100,9 @@ func newRunCollectCmd() *cobra.Command {
 				for _, w := range run.SpecWarnings {
 					fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
 				}
+				for _, w := range run.SweepWarnings {
+					fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
+				}
 			}
 			if err != nil {
 				if run != nil && run.Status == "failed" {

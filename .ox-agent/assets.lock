@@ -18,7 +18,7 @@
     "schemas/lifecycle.schema.json": "sha256:c261f72033cb24f3d59a7ffce5bff86d33643de550da0ee6e6a26956f1ed9845",
     "schemas/packet.schema.json": "sha256:4835dbac4c0d5362d0f2f3b836502386851f3c91fb87a8a524813bb6f1767297",
     "schemas/pipeline.schema.json": "sha256:5b98acf1cc21485a267e03d22e891772ee030daa3a6f6bdbfbdb6660cb3a7d08",
-    "schemas/policy.schema.json": "sha256:854c4d556b6a0ff75835dbf6bad227e875121fbc7e1b1df4b1e4a36525033e8d",
+    "schemas/policy.schema.json": "sha256:0f5f4e7495aadd3194a87ead3a5b9f87aa7af02740780eadf96f93fa4efbd1f6",
     "schemas/remote-skills-lock.schema.json": "sha256:9e2dec80a34a6d86fc1e4058729ba9d989c570fc2f72f22c79c971f247f0d3c6",
     "schemas/run.schema.json": "sha256:63fa25850ef78f3d826d0efcdf1651a0e78c3dc992ab4c2971e48aa46281670c",
     "schemas/skill-manifest.schema.json": "sha256:05bd62b25aab1e6d37ef9a1e778529ecf8b43320e6c1fc639ed3bbea58dec173",

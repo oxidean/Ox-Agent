@@ -7,7 +7,7 @@
     "schema_version": { "const": 1 },
     "autonomy": { "type": "object", "required": ["profile_changes", "allow_downgrade"], "properties": { "profile_changes": { "const": "managed" }, "allow_downgrade": { "const": false } } },
     "approvals": { "type": "object" },
-    "budgets": { "type": "object", "required": ["max_parallel_agents", "max_child_depth", "max_fix_cycles"], "properties": { "max_parallel_agents": { "type": "integer", "minimum": 1 }, "max_child_depth": { "type": "integer", "minimum": 0 }, "max_fix_cycles": { "type": "integer", "minimum": 0 } } },
+    "budgets": { "type": "object", "required": ["max_parallel_agents", "max_child_depth", "max_fix_cycles"], "properties": { "max_parallel_agents": { "type": "integer", "minimum": 1 }, "max_child_depth": { "type": "integer", "minimum": 0 }, "max_fix_cycles": { "type": "integer", "minimum": 0 }, "run_retention_days": { "type": "integer", "minimum": 0, "description": "Days a runtime/runs/ directory may age before the retention sweep deletes it. Absent defaults to 30; 0 disables the sweep." } } },
     "specs": {
       "type": "object",
       "properties": {
