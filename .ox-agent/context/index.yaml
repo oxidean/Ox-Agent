@@ -1,6 +1,10 @@
 schema_version: 1
-generated_at: "2026-11-23T10:10:27Z"
+generated_at: "2026-12-21T13:25:00Z"
 files:
+    - path: context/decisions/ADR-0001-optimization-program.md
+      sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
+      bytes: 2019
+      kind: decision
     - path: context/project.yaml
       sha256: fcd2d293e2b935b286e3bf107a5795a25cd2c9294582bb37b4c86c6460c1c03e
       bytes: 47
