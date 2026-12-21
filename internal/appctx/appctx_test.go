@@ -2,6 +2,7 @@ package appctx
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -322,6 +323,90 @@ func TestCompileFailsOnUnloadableScopedRequest(t *testing.T) {
 	}
 	if _, err := Compile(root, item, "discover-context", "discovery", 0, ""); err == nil {
 		t.Fatal("Compile() succeeded with an unloadable scoped request; want error")
+	}
+}
+
+// writeRunDir fabricates a runtime/runs entry: run.json plus an optional
+// output.json, so prior_outputs selection can be exercised without
+// dispatching real runs.
+func writeRunDir(t *testing.T, root, runID, workItemID, skill, status, createdAt string, withOutput bool) {
+	t.Helper()
+	dir := filepath.Join(root, ".ox-agent", "runtime", "runs", runID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir run dir: %v", err)
+	}
+	run := map[string]any{
+		"schema_version": 1,
+		"run_id":         runID,
+		"work_item_id":   workItemID,
+		"skill":          skill,
+		"stage":          "implementation",
+		"adapter":        "manual",
+		"status":         status,
+		"packet_path":    "runtime/runs/" + runID + "/packet.json",
+		"created_at":     createdAt,
+	}
+	data, err := json.Marshal(run)
+	if err != nil {
+		t.Fatalf("marshal run: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "run.json"), append(data, '\n'), 0o644); err != nil {
+		t.Fatalf("write run.json: %v", err)
+	}
+	if withOutput {
+		if err := os.WriteFile(filepath.Join(dir, "output.json"), []byte(`{}`), 0o644); err != nil {
+			t.Fatalf("write output.json: %v", err)
+		}
+	}
+}
+
+// TestCompileCapsPriorOutputs verifies context.prior_outputs keeps only the
+// latest two collected runs per skill, skips retry-status and
+// missing-output runs, isolates other work items, and orders chronologically.
+func TestCompileCapsPriorOutputs(t *testing.T) {
+	root := initProject(t)
+	item, err := state.Start(root, "prior target")
+	if err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	item, err = state.Resolve(root, item.ID)
+	if err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	other, err := state.Start(root, "unrelated")
+	if err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	at := func(min int) string { return fmt.Sprintf("2026-01-01T00:%02d:00Z", min) }
+	// Four collected specify runs — only the latest two may appear.
+	for i, min := range []int{1, 2, 3, 4} {
+		writeRunDir(t, root, fmt.Sprintf("run_s%d", i+1), item.ID, "ox-agent/specify", "collected", at(min), true)
+	}
+	// Three collected tdd runs interleaved in time — latest two survive.
+	for i, min := range []int{5, 6, 20} {
+		writeRunDir(t, root, fmt.Sprintf("run_d%d", i+1), item.ID, "ox-agent/tdd", "collected", at(min), true)
+	}
+	// Excluded: retry status, collected without output.json, other WI.
+	writeRunDir(t, root, "run_retry", item.ID, "ox-agent/specify", "retry", at(30), true)
+	writeRunDir(t, root, "run_noout", item.ID, "ox-agent/specify", "collected", at(31), false)
+	writeRunDir(t, root, "run_other", other.ID, "ox-agent/specify", "collected", at(32), true)
+
+	packet, err := Compile(root, item, "specify", "specification", 0, "")
+	if err != nil {
+		t.Fatalf("Compile() error = %v", err)
+	}
+	var got []string
+	for _, p := range packet.Context.PriorOutputs {
+		got = append(got, p.RunID)
+	}
+	want := []string{"run_s3", "run_s4", "run_d2", "run_d3"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("prior_outputs run ids = %v, want %v", got, want)
+	}
+	for _, p := range packet.Context.PriorOutputs {
+		if !strings.HasSuffix(p.Path, "/output.json") {
+			t.Fatalf("prior path %q lacks output.json", p.Path)
+		}
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/oxidean/Ox-Agent/internal/appctx"
+	"github.com/oxidean/Ox-Agent/internal/harness"
 	"github.com/oxidean/Ox-Agent/internal/project"
 	"github.com/oxidean/Ox-Agent/internal/state"
 	"github.com/spf13/cobra"
@@ -163,6 +164,11 @@ func newArchiveCmd() *cobra.Command {
 				return handleGateError(root, err)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%s: archived\n", item.ID)
+			// Archiving is the retention sweep's other trigger: a finished
+			// item's old run dirs are the likeliest prune candidates.
+			for _, w := range harness.SweepRuns(root) {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
+			}
 			// Nudge toward the spec trail: an item that wrote a spec but
 			// never promoted it leaves nothing for future packets to
 			// reconcile against.

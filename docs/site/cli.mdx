@@ -79,6 +79,16 @@ Completion checks use only the latest run per skill or pipeline step: a
 collected run superseded by a newer retry no longer counts, so the skill
 is re-selected after the item is unblocked.
 
+Packets stay bounded as runs accumulate: `context.prior_outputs` lists at
+most the two most recent `collected` runs per skill that still have an
+`output.json` on disk. `runtime/runs/` itself is pruned by a retention
+sweep after every successful `run collect` and on `archive`: directories
+older than `policy.budgets.run_retention_days` (default 30, `0` disables)
+are deleted unless they are pending/retry, the latest run for their
+work-item+skill+stage or pipeline+step, or one of the two priors a packet
+could reference. `runtime/evals/` is never swept, and the event journal —
+not run directories — remains the durable audit trail.
+
 ## Harness adapters
 
 A `spawn-cli` integration shells a command template. `{packet}`,

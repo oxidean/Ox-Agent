@@ -63,6 +63,11 @@ type Policy struct {
 		MaxParallelAgents int `yaml:"max_parallel_agents"`
 		MaxChildDepth     int `yaml:"max_child_depth"`
 		MaxFixCycles      int `yaml:"max_fix_cycles"`
+		// RunRetentionDays bounds runtime/runs/ growth: run dirs older
+		// than the window are swept unless a keep-set rule protects them.
+		// A pointer distinguishes absent (default 30) from an explicit 0,
+		// which disables the sweep entirely.
+		RunRetentionDays *int `yaml:"run_retention_days,omitempty"`
 	} `yaml:"budgets"`
 	Specs struct {
 		// Enforcement governs spec reconciliation at run collection:
@@ -84,6 +89,19 @@ func (p *Policy) SpecEnforcement() string {
 	default:
 		return "warn"
 	}
+}
+
+// RunRetentionWindow normalizes budgets.run_retention_days: absent
+// defaults to 30 days and 0 (or a negative schema violation) disables the
+// runtime/runs retention sweep.
+func (p *Policy) RunRetentionWindow() int {
+	if p.Budgets.RunRetentionDays == nil {
+		return 30
+	}
+	if *p.Budgets.RunRetentionDays <= 0 {
+		return 0
+	}
+	return *p.Budgets.RunRetentionDays
 }
 
 // LoadFramework parses .ox-agent/framework.yaml under root.
