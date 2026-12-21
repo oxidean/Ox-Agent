@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "WI-0019",
+  "title": "Materialized index for event journal reads",
+  "state": "intake",
+  "profile": "normal",
+  "current_stage": "intake",
+  "created_at": "2026-12-21T13:52:42Z",
+  "git_baseline": "d44fd1120bce3ad39dc5d32eeaac9c847047956e"
+}
