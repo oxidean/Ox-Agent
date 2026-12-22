@@ -1,4 +1,4 @@
-# Spec-impact and config conventions learned in WI-0015 and WI-0018
+# Spec-impact and config conventions learned in WI-0015, WI-0018, and WI-0019
 
 ## Sibling-WI baseline skew parks collects under strict enforcement
 
@@ -50,3 +50,25 @@ When two features derive "what to keep" independently (packet
 consumer's full selection — here, latest-2-collected-with-output per
 (work-item, skill) — or a packet can reference a pruned directory
 (ADR-0002).
+
+## Never collect a synthetic failure output to close a duplicate run
+
+`run collect` applies the output's verdict to the work item: a
+`status: failed` / `verdict: blocked` result transitions the item to
+`blocked`, files a durable input request, and leaves `blocked_from`
+set — WI-0019 was blocked this way by a superseded duplicate shipping
+dispatch (IN-0016). For a pending run that was dispatched by mistake and
+never executed, delete the run directory instead: `runtime/` is
+gitignored local state, the journal keeps the dispatch event, and no
+input noise is filed. If a run must be closed through collect, use
+`status: complete` with `next_action.type: complete`.
+
+## `encoding/gob` loses empty-vs-nil inside `any` fields
+
+Gob cannot distinguish a nil slice/map from an empty one once the value
+is stored as `any` — `[]any{}` decodes back as nil, and the same holds
+for `map[string]any`. Anything persisted through gob that must
+`reflect.DeepEqual`-match a JSON-decoded original (the journal index's
+payload does exactly this for dedupe parity) needs an explicit
+normalization pass post-decode. See `normalizeGobData` in
+`internal/state/journal_index.go`.

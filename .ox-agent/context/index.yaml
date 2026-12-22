@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2026-12-22T23:38:29Z"
+generated_at: "2026-12-22T23:53:35Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -8,6 +8,10 @@ files:
     - path: context/decisions/ADR-0002-run-retention-policy.md
       sha256: dfd6327018e651bda589b895fff426b111429d328e032404185ee52446097c76
       bytes: 1804
+      kind: decision
+    - path: context/decisions/ADR-0003-event-journal-index.md
+      sha256: 4504f32e50069c5428798436907fce5401a471111b3b594744f1caedb8bf1779
+      bytes: 2818
       kind: decision
     - path: context/project.yaml
       sha256: fcd2d293e2b935b286e3bf107a5795a25cd2c9294582bb37b4c86c6460c1c03e
@@ -48,6 +52,14 @@ files:
         - internal/cli/cli_test.go
         - docs/cli.md
         - docs/site/cli.mdx
+    - path: context/specs/materialized-index-for-event-journal-reads.md
+      sha256: ff4d507f45da4e1c73b86f2e6061adad5bdbdc340bcee1eaf2686b7babafef95
+      bytes: 6930
+      kind: spec
+      covers:
+        - internal/state/**
+        - docs/architecture.md
+        - docs/site/architecture.mdx
     - path: context/specs/repository-change-coverage-evidence.md
       sha256: bc64e06bb4920b738a238cda8c3c8e544eb846027b180fe78660cb6d964b4a8c
       bytes: 5703
@@ -64,6 +76,6 @@ files:
         - docs/site/cli.mdx
         - .ox-agent/context/specs/README.md
     - path: context/standards/spec-impact-and-config.md
-      sha256: fb78f4515633111c4cc831f19a80fb47001ab3bbf23d75bfb97ea62953fbab15
-      bytes: 1313
+      sha256: 6d2b95cf9c9768bbfa5ad6a54ad9d05938cf5afc4e3394542660485b2669864d
+      bytes: 2739
       kind: standard
