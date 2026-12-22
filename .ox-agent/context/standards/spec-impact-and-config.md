@@ -1,4 +1,29 @@
-# Spec-impact and config conventions learned in WI-0015
+# Spec-impact and config conventions learned in WI-0015 and WI-0018
+
+## Sibling-WI baseline skew parks collects under strict enforcement
+
+A work item's `git_baseline` is fixed at `start`. When a sibling WI merges
+first, every file that sibling touched shows up as "changed since
+baseline" for the later WI — spec coverage cannot attribute changes to
+the WI that made them, so strict enforcement files spec-drift decisions
+on inherited diffs (IN-0008/IN-0009/IN-0010 during WI-0018). The finding
+set is a stable hash: answering "Accept the drift and proceed" releases
+later runs whose findings are identical, so declare the WI's own covered
+paths in `output.artifacts` consistently and one acceptance covers the
+whole item. Cancelling and re-collecting cannot clear it — the drift is
+real relative to the baseline, just not yours.
+
+## `collect` auto-advances; do not `advance` again immediately
+
+`applyOutcome` advances the stage itself when the collected skill
+completes it (`stageComplete`). Running `ox-agent advance` right after
+such a collect skips the next stage's skills entirely — WI-0018 jumped
+planning→verification, bypassing tdd/implementation, and had to be
+transitioned back (`verifying → implementing` is a legal lifecycle edge).
+After a collect, check `ox-agent status <wi>`: if the stage already
+moved, dispatch `ox-agent run <wi>` directly; `advance` is only for
+stages the collect could not complete (multi-skill stages mid-flight) or
+gated transitions.
 
 ## Declare the full covered-path set in every collect's `artifacts`
 

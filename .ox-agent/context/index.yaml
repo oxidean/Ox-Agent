@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2026-12-21T14:07:25Z"
+generated_at: "2026-12-22T23:38:29Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -32,6 +32,12 @@ files:
         - docs/architecture.md
         - docs/site/cli.mdx
         - docs/site/architecture.mdx
+    - path: context/specs/consolidate-repochange-git-invocations.md
+      sha256: a66577200e5e67bb6ec3ce5d185f21963630ed7060548fedcadac91e1a40faa4
+      bytes: 5905
+      kind: spec
+      covers:
+        - internal/repochange/**
     - path: context/specs/expose-spec-enforcement-outcomes-in-work-item-st.md
       sha256: 2a63f79b63a43c074a91059ef953673b9e347938f5dc7f4ac057fdd199e00cb8
       bytes: 3624
@@ -57,3 +63,7 @@ files:
         - docs/site/architecture.mdx
         - docs/site/cli.mdx
         - .ox-agent/context/specs/README.md
+    - path: context/standards/spec-impact-and-config.md
+      sha256: fb78f4515633111c4cc831f19a80fb47001ab3bbf23d75bfb97ea62953fbab15
+      bytes: 1313
+      kind: standard
