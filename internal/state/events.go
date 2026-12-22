@@ -9,9 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -25,6 +28,38 @@ type Event struct {
 	Actor         string         `json:"actor"`
 	Data          map[string]any `json:"data,omitempty"`
 }
+
+// journalEntry pairs a surviving journal event with the 1-based logical
+// line number of its first occurrence — the pair the derived index
+// stores and merge operations carry together.
+type journalEntry struct {
+	Event Event
+	Line  int
+}
+
+// journalParse is the result of parsing journal bytes: the surviving
+// events plus the coverage bookkeeping a derived index needs.
+type journalParse struct {
+	Events   []Event
+	Lines    []int // first-occurrence logical line per Events[i]
+	Covered  int64 // bytes covered, always ending after a '\n'
+	NextLine int   // logical line number of the first uncovered line
+}
+
+// journalMemoEntry caches one successful journal read keyed by file stat.
+type journalMemoEntry struct {
+	size    int64
+	mtimeNS int64
+	events  []Event
+}
+
+// journalMemo memoizes ReadEvents results per process, keyed by absolute
+// journal path. Stat-keyed entries catch external appends; Append deletes
+// its entry explicitly. Only successes are stored; hits return clones.
+var journalMemo sync.Map // journalPath -> journalMemoEntry
+
+// journalMemoServed counts memo hits (test observability).
+var journalMemoServed atomic.Int64
 
 // journalPath returns the project event journal path.
 func journalPath(root string) string {
@@ -52,6 +87,7 @@ func Append(root string, event Event) error {
 	if err := file.Sync(); err != nil {
 		return fmt.Errorf("syncing event journal: %w", err)
 	}
+	journalMemo.Delete(journalPath(root))
 	return nil
 }
 
@@ -61,41 +97,107 @@ func Append(root string, event Event) error {
 // timestamp and ignore identical repeats. Conflicting events with the same ID
 // are malformed. A missing journal reads as empty; malformed lines report
 // their line number.
+//
+// Reads are served from a verified derived index (runtime/events.index)
+// plus a per-process memo when available; every failure mode falls back
+// to the full parse below, which remains the semantic source of truth.
 func ReadEvents(root string) ([]Event, error) {
-	data, err := os.ReadFile(journalPath(root))
+	jpath := journalPath(root)
+	if st, err := os.Stat(jpath); err == nil {
+		if v, ok := journalMemo.Load(jpath); ok {
+			if e, ok := v.(journalMemoEntry); ok && e.size == st.Size() && e.mtimeNS == st.ModTime().UnixNano() {
+				journalMemoServed.Add(1)
+				return slices.Clone(e.events), nil
+			}
+		}
+	} else if os.IsNotExist(err) {
+		journalMemo.Delete(jpath)
+		return nil, nil
+	}
+
+	data, err := os.ReadFile(jpath)
 	if err != nil {
 		if os.IsNotExist(err) {
+			journalMemo.Delete(jpath)
 			return nil, nil
 		}
 		return nil, fmt.Errorf("reading event journal: %w", err)
 	}
+
 	var events []Event
-	seen := make(map[string]Event)
-	seenLines := make(map[string]int)
+	if idx, ok := readIndex(root, data); ok {
+		indexed := entriesOf(idx.Payload.Events, idx.Payload.Lines)
+		tail, err := parseTailEvents(data[idx.Meta.Offset:], idx.Meta.LineCount, indexed)
+		if err != nil {
+			return nil, err
+		}
+		sort.SliceStable(tail, func(i, j int) bool {
+			return eventOrderKey(tail[i].Event) < eventOrderKey(tail[j].Event)
+		})
+		merged := mergeEntries(indexed, tail)
+		events = eventsOf(merged)
+		journalIndexServed.Add(1)
+		if int64(len(data))-idx.Meta.Offset > int64(indexRewriteTailBytes) {
+			covered, nextLine := coverageOf(data)
+			writeIndex(root, data, covered, nextLine, merged)
+		}
+	} else {
+		parsed, err := parseJournal(data)
+		if err != nil {
+			return nil, err
+		}
+		events = parsed.Events
+		maybeWriteIndex(root, data, entriesOf(parsed.Events, parsed.Lines))
+	}
+
+	if st, err := os.Stat(jpath); err == nil {
+		journalMemo.Store(jpath, journalMemoEntry{
+			size:    st.Size(),
+			mtimeNS: st.ModTime().UnixNano(),
+			events:  slices.Clone(events),
+		})
+	}
+	return events, nil
+}
+
+// parseJournal is the full-parse reference implementation: it reads,
+// parses, dedupes, and stable-sorts journal bytes exactly as ReadEvents
+// always has, and additionally reports the coverage bookkeeping a derived
+// index stores (covered bytes through the last newline, the logical line
+// number of the first uncovered line, and each survivor's first-occurrence
+// line).
+func parseJournal(data []byte) (journalParse, error) {
+	var out journalParse
+	out.Covered, out.NextLine = coverageOf(data)
+
+	seen := make(map[string]journalEntry)
 	for i, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
 		var event Event
 		if err := json.Unmarshal([]byte(line), &event); err != nil {
-			return nil, fmt.Errorf("event journal line %d: %w", i+1, err)
+			return journalParse{}, fmt.Errorf("event journal line %d: %w", i+1, err)
 		}
 		if event.EventID != "" {
 			if previous, ok := seen[event.EventID]; ok {
-				if !reflect.DeepEqual(previous, event) {
-					return nil, fmt.Errorf("event journal line %d: duplicate event id %q differs from line %d", i+1, event.EventID, seenLines[event.EventID])
+				if !reflect.DeepEqual(previous.Event, event) {
+					return journalParse{}, fmt.Errorf("event journal line %d: duplicate event id %q differs from line %d", i+1, event.EventID, previous.Line)
 				}
 				continue
 			}
-			seen[event.EventID] = event
-			seenLines[event.EventID] = i + 1
+			seen[event.EventID] = journalEntry{Event: event, Line: i + 1}
 		}
-		events = append(events, event)
+		out.Events = append(out.Events, event)
+		out.Lines = append(out.Lines, i+1)
 	}
-	sort.SliceStable(events, func(i, j int) bool {
-		return eventOrderKey(events[i]) < eventOrderKey(events[j])
+	entries := entriesOf(out.Events, out.Lines)
+	sort.SliceStable(entries, func(i, j int) bool {
+		return eventOrderKey(entries[i].Event) < eventOrderKey(entries[j].Event)
 	})
-	return events, nil
+	out.Events = eventsOf(entries)
+	out.Lines = linesOf(entries)
+	return out, nil
 }
 
 // eventOrderKey returns a millisecond ordering key for an event. The

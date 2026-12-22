@@ -161,6 +161,9 @@ identifiers the pipeline counts on. The new packet carries the answer in
 `state replay` folds the journal into current state; `--snapshot` persists the
 fold and later replays resume from it when the journal prefix is verifiably
 intact (`--full` forces a from-scratch fold). `events` is the read surface.
+Journal reads are served from a verified derived index under `runtime/`
+(gitignored, rebuilt on demand) plus a per-process memo; the journal remains
+the source of truth and every index defect falls back to a full parse.
 
 ## Spec coverage evidence
 
