@@ -1,0 +1,74 @@
+# Spec-impact and config conventions learned in WI-0015, WI-0018, and WI-0019
+
+## Sibling-WI baseline skew parks collects under strict enforcement
+
+A work item's `git_baseline` is fixed at `start`. When a sibling WI merges
+first, every file that sibling touched shows up as "changed since
+baseline" for the later WI — spec coverage cannot attribute changes to
+the WI that made them, so strict enforcement files spec-drift decisions
+on inherited diffs (IN-0008/IN-0009/IN-0010 during WI-0018). The finding
+set is a stable hash: answering "Accept the drift and proceed" releases
+later runs whose findings are identical, so declare the WI's own covered
+paths in `output.artifacts` consistently and one acceptance covers the
+whole item. Cancelling and re-collecting cannot clear it — the drift is
+real relative to the baseline, just not yours.
+
+## `collect` auto-advances; do not `advance` again immediately
+
+`applyOutcome` advances the stage itself when the collected skill
+completes it (`stageComplete`). Running `ox-agent advance` right after
+such a collect skips the next stage's skills entirely — WI-0018 jumped
+planning→verification, bypassing tdd/implementation, and had to be
+transitioned back (`verifying → implementing` is a legal lifecycle edge).
+After a collect, check `ox-agent status <wi>`: if the stage already
+moved, dispatch `ox-agent run <wi>` directly; `advance` is only for
+stages the collect could not complete (multi-skill stages mid-flight) or
+gated transitions.
+
+## Declare the full covered-path set in every collect's `artifacts`
+
+Spec coverage intersects `output.artifacts` with repository changes since
+the work-item baseline on EVERY collect — findings accumulate, they are
+not per-run deltas. A run that produces no files still must list every
+covered path touched so far (review/verify/shipping outputs included), or
+`underreported` findings park the outcome under `specs.enforcement:
+strict`. When in doubt, enumerate the union of covered changed paths;
+extra entries are harmless.
+
+## Optional-with-default yaml fields need a pointer + omitempty
+
+`Policy` is marshaled wholesale by the scaffolder. A plain `int` cannot
+distinguish absent from `0`; a `*int` without `omitempty` emits
+`field: null`, which integer-typed schemas reject — doctor then fails on
+every fresh `init`. Pattern: `*int` + `yaml:",omitempty"` + a
+normalizing method (`RunRetentionWindow`).
+
+## Retention keep-sets must be supersets of consumer selections
+
+When two features derive "what to keep" independently (packet
+`prior_outputs` vs the run-dir sweep), the keep-set must cover the
+consumer's full selection — here, latest-2-collected-with-output per
+(work-item, skill) — or a packet can reference a pruned directory
+(ADR-0002).
+
+## Never collect a synthetic failure output to close a duplicate run
+
+`run collect` applies the output's verdict to the work item: a
+`status: failed` / `verdict: blocked` result transitions the item to
+`blocked`, files a durable input request, and leaves `blocked_from`
+set — WI-0019 was blocked this way by a superseded duplicate shipping
+dispatch (IN-0016). For a pending run that was dispatched by mistake and
+never executed, delete the run directory instead: `runtime/` is
+gitignored local state, the journal keeps the dispatch event, and no
+input noise is filed. If a run must be closed through collect, use
+`status: complete` with `next_action.type: complete`.
+
+## `encoding/gob` loses empty-vs-nil inside `any` fields
+
+Gob cannot distinguish a nil slice/map from an empty one once the value
+is stored as `any` — `[]any{}` decodes back as nil, and the same holds
+for `map[string]any`. Anything persisted through gob that must
+`reflect.DeepEqual`-match a JSON-decoded original (the journal index's
+payload does exactly this for dedupe parity) needs an explicit
+normalization pass post-decode. See `normalizeGobData` in
+`internal/state/journal_index.go`.

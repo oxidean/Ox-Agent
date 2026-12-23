@@ -1,0 +1,11 @@
+schema_version: 1
+request_id: IN-0016
+work_item_id: WI-0019
+run_id: run_1797983677313_def064
+kind: clarification
+question: Run superseded before execution; stage already shipped via the sibling run.
+status: cancelled
+created_by: ox-agent
+answered_by: Jesse
+created_at: "2026-12-22T23:55:10Z"
+answered_at: "2026-12-22T23:55:18Z"

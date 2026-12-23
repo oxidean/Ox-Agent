@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "WI-0015",
+  "title": "Cap packet prior_outputs and add runtime runs retention",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2026-12-21T13:52:33Z",
+  "updated_at": "2026-12-21T14:18:39Z",
+  "git_baseline": "cfbdf1b9176013aa7bd37e10c77dfa62a3ea2cd3"
+}

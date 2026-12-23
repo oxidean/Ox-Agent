@@ -1,0 +1,17 @@
+schema_version: 1
+request_id: IN-0009
+work_item_id: WI-0018
+run_id: run_1797982132117_dcd6f1
+kind: decision
+question: 'spec drift in WI-0018: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md covers changed paths [docs/architecture.md docs/cli.md docs/site/architecture.mdx docs/site/cli.mdx internal/appctx/appctx_test.go internal/appctx/packet.go internal/assets/embedded/schemas/policy.schema.json internal/harness/run.go internal/harness/sweep.go internal/harness/sweep_test.go internal/project/config.go internal/project/config_test.go schemas/policy.schema.json] omitted from output.artifacts; context/specs/expose-spec-enforcement-outcomes-in-work-item-st.md covers changed paths [docs/cli.md docs/site/cli.mdx] omitted from output.artifacts; context/specs/repository-change-coverage-evidence.md covers changed paths [docs/architecture.md docs/cli.md docs/site/architecture.mdx docs/site/cli.mdx internal/harness/run.go internal/harness/sweep.go internal/harness/sweep_test.go internal/project/config.go internal/project/config_test.go] omitted from output.artifacts; [finding-set:bd6f898c448cab900473ce3e33fe9926] resolve the spec of record before this outcome applies.'
+options:
+    - Update the spec(s) to match the change
+    - Accept the drift and proceed
+    - Rework the change to conform
+    - Consult the spec and re-run
+status: answered
+answer: Accept the drift and proceed
+created_by: ox-agent
+answered_by: Jesse
+created_at: "2026-12-22T23:29:50Z"
+answered_at: "2026-12-22T23:30:01Z"

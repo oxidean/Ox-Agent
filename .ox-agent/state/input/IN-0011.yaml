@@ -1,0 +1,17 @@
+schema_version: 1
+request_id: IN-0011
+work_item_id: WI-0019
+run_id: run_1797982751018_2e6f3b
+kind: decision
+question: 'spec drift in WI-0019: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md covers changed paths [docs/architecture.md docs/cli.md docs/site/architecture.mdx docs/site/cli.mdx internal/appctx/appctx_test.go internal/appctx/packet.go internal/assets/embedded/schemas/policy.schema.json internal/harness/run.go internal/harness/sweep.go internal/harness/sweep_test.go internal/project/config.go internal/project/config_test.go schemas/policy.schema.json] omitted from output.artifacts; context/specs/consolidate-repochange-git-invocations.md covers changed paths [internal/repochange/git.go internal/repochange/git_test.go] omitted from output.artifacts; context/specs/consolidate-repochange-git-invocations.md touched covered paths [internal/repochange/git.go internal/repochange/git_test.go] without consultation; context/specs/expose-spec-enforcement-outcomes-in-work-item-st.md covers changed paths [docs/cli.md docs/site/cli.mdx] omitted from output.artifacts; context/specs/expose-spec-enforcement-outcomes-in-work-item-st.md touched covered paths [docs/cli.md docs/site/cli.mdx] without consultation; context/specs/repository-change-coverage-evidence.md covers changed paths [docs/architecture.md docs/cli.md docs/site/architecture.mdx docs/site/cli.mdx internal/harness/run.go internal/harness/sweep.go internal/harness/sweep_test.go internal/project/config.go internal/project/config_test.go internal/repochange/git.go internal/repochange/git_test.go] omitted from output.artifacts; [finding-set:39aa1559d87007cf815823fc009c44bb] resolve the spec of record before this outcome applies.'
+options:
+    - Update the spec(s) to match the change
+    - Accept the drift and proceed
+    - Rework the change to conform
+    - Consult the spec and re-run
+status: answered
+answer: Accept the drift and proceed
+created_by: ox-agent
+answered_by: Jesse
+created_at: "2026-12-22T23:42:49Z"
+answered_at: "2026-12-22T23:42:52Z"

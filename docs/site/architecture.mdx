@@ -75,12 +75,23 @@ archive      terminal: move work/active -> work/archived
 
 A **packet** (`runtime/runs/<run-id>/packet.json`) is the harness
 contract: `{skill, work_item_id, context, constraints, output: {path,
-schema}}`, with `prior_outputs` and `inputs` nested under `context`. The
+schema}}`, with `prior_outputs` and `inputs` nested under `context`.
+`prior_outputs` is capped at the two most recent `collected` runs per
+skill with an `output.json` on disk, so packet context stays bounded as
+runs accumulate. The
 harness writes `output.json` at `output.path`, resolved against
 `.ox-agent/` — not the project root the harness runs from; `collect`
 validates it
 against the skill's `schemas/output.schema.json` and honors `next_action`
 (`advance_stage | retry | escalate | await_input | complete`).
+
+`runtime/runs/` is bounded by a retention sweep triggered on successful
+collects and on archive: dirs older than
+`policy.budgets.run_retention_days` (default 30, `0` disables) are pruned
+unless pending/retry, latest per work-item+skill+stage or
+pipeline+step, or inside the prior_outputs window. `runtime/evals/` is
+out of scope — eval outputs are the skill-quality record. The event
+journal, not run directories, is the durable audit trail.
 
 **Await input** is the async-chat path: when a skill returns
 `await_input`, `run collect` files a durable request under `state/input/`
@@ -105,7 +116,10 @@ applies `merge=union`). Every mutation journals an event:
 `state replay` folds the journal into current state; `--snapshot`
 persists the fold and later replays resume from it when the journal
 prefix is verifiably intact (`--full` forces a from-scratch fold).
-`events` is the read surface.
+`events` is the read surface. Journal reads are served from a verified
+derived index under `runtime/` (gitignored, rebuilt on demand) plus a
+per-process memo; the journal remains the source of truth and every
+index defect falls back to a full parse.
 
 ## Harness model
 

@@ -90,6 +90,16 @@ The manual adapter writes the packet under `runtime/runs/<id>/packet.json`,
 prints the skill documentation path, and waits for
 `runtime/runs/<id>/output.json`.
 
+Packets stay bounded as runs accumulate: `context.prior_outputs` lists at
+most the two most recent `collected` runs per skill that still have an
+`output.json` on disk. `runtime/runs/` itself is pruned by a retention
+sweep after every successful `run collect` and on `archive`: directories
+older than `policy.budgets.run_retention_days` (default 30, `0` disables)
+are deleted unless they are pending/retry, the latest run for their
+work-item+skill+stage or pipeline+step, or one of the two priors a packet
+could reference. `runtime/evals/` is never swept, and the event journal —
+not run directories — remains the durable audit trail.
+
 Supported adapters are `manual`, `spawn-cli`, and `webhook`; new adapters
 are added per concrete consumer, never as generic placeholders. A `spawn-cli`
 integration shells a command template — `{packet}`, `{output}`, and

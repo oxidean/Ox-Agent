@@ -53,6 +53,10 @@ type Run struct {
 	// covers globs, and journaled-finding failures ride here so the CLI
 	// can surface them without failing the collection.
 	SpecWarnings []string `json:"-"`
+	// SweepWarnings carries non-fatal runtime/runs retention problems
+	// seen during this collect — the sweep deletes nothing it cannot
+	// account for and never fails the collection.
+	SweepWarnings []string `json:"-"`
 	Dir          string   `json:"-"`
 }
 
@@ -371,6 +375,11 @@ func Collect(root, runID string) (*Run, map[string]any, error) {
 		run, output, cerr = collectLocked(root, run)
 		return cerr
 	})
+	if err == nil && run != nil {
+		// A successful collect is the retention sweep's trigger: old
+		// run dirs accumulate precisely because collects keep landing.
+		run.SweepWarnings = SweepRuns(root)
+	}
 	return run, output, err
 }
 

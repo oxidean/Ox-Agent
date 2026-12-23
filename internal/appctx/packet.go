@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -201,7 +202,34 @@ func Compile(root string, item *state.WorkItem, skill, stage string, budget int,
 	return packet, nil
 }
 
-// collectedRuns lists collected run outputs for the work item.
+// maxPriorsPerSkill bounds how many collected runs per skill a packet
+// lists under context.prior_outputs — enough history for continuity
+// without unbounded growth as retries and re-dispatches accumulate.
+const maxPriorsPerSkill = 2
+
+// priorCandidate pairs a PriorOutput with the ordering fields laterRun
+// uses, so selection can rank runs before emitting the contract shape.
+type priorCandidate struct {
+	out       PriorOutput
+	createdAt string
+	runID     string
+}
+
+// laterCandidate mirrors harness.laterRun's ordering — creation time,
+// then run ID — duplicated here because appctx sits below harness in the
+// import graph and cannot share the comparator.
+func laterCandidate(a, b priorCandidate) bool {
+	if a.createdAt != b.createdAt {
+		return a.createdAt > b.createdAt
+	}
+	return a.runID > b.runID
+}
+
+// collectedRuns lists the latest collected run outputs per skill for the
+// work item: collected status only (a retry never had an applied outcome),
+// an existing output.json on disk, capped at maxPriorsPerSkill per skill,
+// ordered chronologically. The sweep's keep-set retains exactly this set
+// so a compiled packet never references a pruned run dir.
 func collectedRuns(root, workItemID string) ([]PriorOutput, error) {
 	runsDir := filepath.Join(root, ".ox-agent", "runtime", "runs")
 	entries, err := os.ReadDir(runsDir)
@@ -211,7 +239,7 @@ func collectedRuns(root, workItemID string) ([]PriorOutput, error) {
 		}
 		return nil, err
 	}
-	var priors []PriorOutput
+	bySkill := map[string][]priorCandidate{}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -224,15 +252,36 @@ func collectedRuns(root, workItemID string) ([]PriorOutput, error) {
 			WorkItemID string `json:"work_item_id"`
 			Skill      string `json:"skill"`
 			Status     string `json:"status"`
+			CreatedAt  string `json:"created_at"`
 		}
-		if json.Unmarshal(data, &run) != nil || run.WorkItemID != workItemID || (run.Status != "collected" && run.Status != "retry") {
+		if json.Unmarshal(data, &run) != nil || run.WorkItemID != workItemID || run.Status != "collected" {
 			continue
 		}
-		priors = append(priors, PriorOutput{
-			Skill: run.Skill,
-			RunID: entry.Name(),
-			Path:  "runtime/runs/" + entry.Name() + "/output.json",
+		if _, err := os.Stat(filepath.Join(runsDir, entry.Name(), "output.json")); err != nil {
+			continue
+		}
+		bySkill[run.Skill] = append(bySkill[run.Skill], priorCandidate{
+			out: PriorOutput{
+				Skill: run.Skill,
+				RunID: entry.Name(),
+				Path:  "runtime/runs/" + entry.Name() + "/output.json",
+			},
+			createdAt: run.CreatedAt,
+			runID:     entry.Name(),
 		})
+	}
+	var selected []priorCandidate
+	for _, candidates := range bySkill {
+		sort.Slice(candidates, func(i, j int) bool { return laterCandidate(candidates[i], candidates[j]) })
+		if len(candidates) > maxPriorsPerSkill {
+			candidates = candidates[:maxPriorsPerSkill]
+		}
+		selected = append(selected, candidates...)
+	}
+	sort.Slice(selected, func(i, j int) bool { return laterCandidate(selected[j], selected[i]) })
+	priors := make([]PriorOutput, 0, len(selected))
+	for _, c := range selected {
+		priors = append(priors, c.out)
 	}
 	return priors, nil
 }
