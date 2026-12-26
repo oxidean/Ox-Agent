@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2026-12-23T00:05:16Z"
+generated_at: "2026-12-26T11:41:26Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -13,6 +13,10 @@ files:
       sha256: 4504f32e50069c5428798436907fce5401a471111b3b594744f1caedb8bf1779
       bytes: 2818
       kind: decision
+    - path: context/decisions/ADR-0004-spec-drift-seen-set.md
+      sha256: df764ac6fa7886069122d2177c6e283e94c414586696b8a7b6728b7ccde4dff3
+      bytes: 4346
+      kind: decision
     - path: context/project.yaml
       sha256: fcd2d293e2b935b286e3bf107a5795a25cd2c9294582bb37b4c86c6460c1c03e
       bytes: 47
@@ -20,6 +24,10 @@ files:
     - path: context/specs/README.md
       sha256: 8ca0caa948d3d256dc6bafe38c45bd9bda8377ea27f703de2d5393cb05af4a1c
       bytes: 2212
+      kind: spec
+    - path: context/specs/attribute-spec-drift-per-work-item-to-stop-sibli.md
+      sha256: 72c5fd0e17c78735467d96dd1d8541f239f1d29e5be4a04554bae60bb000997c
+      bytes: 5746
       kind: spec
     - path: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md
       sha256: 58d46a4ff9fab29760f4af1e531661d9253b783b83de8a2cafe1142fd7309657
@@ -61,8 +69,8 @@ files:
         - docs/architecture.md
         - docs/site/architecture.mdx
     - path: context/specs/repository-change-coverage-evidence.md
-      sha256: bc64e06bb4920b738a238cda8c3c8e544eb846027b180fe78660cb6d964b4a8c
-      bytes: 5703
+      sha256: 4948c8ffa9b2f56e8793eff3414ca96dc411b6d83c526887ed9db9968bed0748
+      bytes: 7210
       kind: spec
       covers:
         - internal/repochange/**

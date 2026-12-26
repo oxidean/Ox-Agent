@@ -72,3 +72,23 @@ for `map[string]any`. Anything persisted through gob that must
 payload does exactly this for dedupe parity) needs an explicit
 normalization pass post-decode. See `normalizeGobData` in
 `internal/state/journal_index.go`.
+
+## Materialized assets must ride the canonical change's PR
+
+`check-assets.sh` leg 3 compares the dogfooded `.ox-agent/` tree against
+canonical asset dirs. When a canonical schema/asset changes, the
+materialized copy (`.ox-agent/schemas/`, `.ox-agent/assets.lock`, etc.)
+must land in the SAME PR — splitting them leaves main failing
+check-assets between merges. WI-0020's work-item schema change initially
+shipped canonical-only and had to be amended mid-flight to include
+`.ox-agent/schemas/work-item.schema.json` + `assets.lock`.
+
+## Output schemas differ per skill — read `eval` and `findings` shapes first
+
+The code-review schema rejects the generic eval flags other skills use
+(`evidence_based` etc.) and enumerates severity as
+critical/major/minor/trivial/info — a mismatched output fails
+validation and BURNS the run (status failed, re-dispatch required).
+Before writing any output.json, check that skill's
+`schemas/output.schema.json` for the exact `eval` properties and
+finding object shape rather than copying a sibling skill's output.

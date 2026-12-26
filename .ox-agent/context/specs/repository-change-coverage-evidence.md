@@ -61,13 +61,28 @@ because they are hidden/generated; a matching `covers:` glob governs them.
   the existing policy modes.
 - Use actual repository changes, not declared artifacts alone, as the paths
   tested against `covers:`.
-- For a covered changed path absent from the output's declared artifacts,
-  create an `underreported` finding containing the spec and sorted paths.
-- For covered changed paths where the spec is not in `spec_impact.consulted`,
-  create the existing unacknowledged-spec finding using actual paths.
+- Scope findings to *novel* covered changes: the work item records a
+  `spec_seen` map of project-relative path → worktree content hash (or an
+  `unreadable` sentinel for deleted/unsafe paths) for every covered changed
+  path it has been shown. A covered path produces findings only when it is
+  absent from `spec_seen`, its fingerprint differs, or its content is
+  unreadable while the recorded fingerprint is a real hash. This absorbs
+  sibling-merge noise once while still reporting the item's own later
+  touches to seen paths.
+- `spec_seen` persists only after a collect's outcome applies durably
+  (collected, blocking, or await-input); failed, pending-restored, and
+  strict-parked collects leave it untouched so retried collects re-derive
+  identical findings.
+- For a novel covered changed path absent from the output's declared
+  artifacts, create an `underreported` finding containing the spec and
+  sorted paths.
+- For novel covered changed paths where the spec is not in
+  `spec_impact.consulted`, create the existing unacknowledged-spec finding
+  using actual paths.
 - If no valid baseline or Git evidence is unavailable while covered specs
   exist, create an explicit `evidence_unavailable` finding for each such spec;
-  do not silently fall back to the declared artifact list.
+  do not silently fall back to the declared artifact list. Evidence-
+  unavailable findings bypass the novelty filter.
 - Distinguish a missing baseline from a Git query failure in evidence-unavailable
   summaries so a durable decision identifies its cause.
 - Under `warn`, findings are journaled as `spec.drift` and surfaced as warnings.
@@ -78,12 +93,16 @@ because they are hidden/generated; a matching `covers:` glob governs them.
 
 ## Compatibility and non-goals
 
-- Older work-item indexes remain readable; `git_baseline` is optional.
+- Older work-item indexes remain readable; `git_baseline` and `spec_seen`
+  are optional — an absent seen-set evaluates every covered change as novel.
 - Git commands use argument arrays, never a shell, and commit IDs are validated
-  before use.
+  before use. Content hashing is pure Go (SHA-256 of worktree bytes) and adds
+  no git invocations.
 - Do not infer a baseline from the current checkout for an existing item.
 - Do not add an automatic migration, baseline-reset command, or a blanket
   exclusion for generated source files.
+- Do not attribute changes to foreign commits or branches; the seen-set
+  deliberately tracks *what was shown*, not *who changed it*.
 - Do not change generic lifecycle state or silently mutate request state.
 
 ## Acceptance criteria
@@ -111,6 +130,12 @@ because they are hidden/generated; a matching `covers:` glob governs them.
 9. CLI/architecture docs explain the baseline and unavailable-evidence policy.
 10. Init and repair seed a specs README that describes baseline-backed
     coverage and the clean-worktree requirement.
+11. A covered path reported once produces no repeat findings while its
+    content is unchanged; modifying or deleting it reports again.
+12. `spec_seen` records only `covers:`-matched paths, persists through
+    `index.json`, and updates only on durable collect outcomes.
+13. Content hashing adds no git invocations and reads only covered
+    changed paths.
 
 ## Verification
 

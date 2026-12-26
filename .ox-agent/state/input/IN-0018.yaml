@@ -1,0 +1,17 @@
+schema_version: 1
+request_id: IN-0018
+work_item_id: WI-0020
+run_id: run_1798284787530_43071c
+kind: decision
+question: 'spec drift in WI-0020: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md covers changed paths [docs/architecture.md docs/site/architecture.mdx] omitted from output.artifacts; context/specs/materialized-index-for-event-journal-reads.md covers changed paths [docs/architecture.md docs/site/architecture.mdx] omitted from output.artifacts; context/specs/repository-change-coverage-evidence.md covers changed paths [docs/architecture.md docs/site/architecture.mdx] omitted from output.artifacts; [finding-set:6759dc602e6b5cb5eb09fc2f68d54f35] resolve the spec of record before this outcome applies.'
+options:
+    - Update the spec(s) to match the change
+    - Accept the drift and proceed
+    - Rework the change to conform
+    - Consult the spec and re-run
+status: answered
+answer: Accept the drift and proceed
+created_by: ox-agent
+answered_by: Jesse
+created_at: "2026-12-26T11:38:16Z"
+answered_at: "2026-12-26T11:38:23Z"
