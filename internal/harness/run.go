@@ -645,6 +645,23 @@ func collectLocked(root string, run *Run) (*Run, map[string]any, error) {
 			return run, output, err
 		}
 	}
+	// Absorb the evaluated covered-path hashes into spec_seen only now
+	// that the outcome is durable: failed, pending-restored, and
+	// strict-parked collects return above (or never reach this point
+	// with a non-applied status) and must leave the seen-set untouched
+	// so a retried collect re-derives identical findings.
+	if specEval != nil && specEval.coverageErr == nil && len(specEval.seenUpdates) > 0 &&
+		(run.Status == "collected" || needsInput) {
+		if item.SpecSeen == nil {
+			item.SpecSeen = make(map[string]string, len(specEval.seenUpdates))
+		}
+		for p, h := range specEval.seenUpdates {
+			item.SpecSeen[p] = h
+		}
+		if err := item.Save(); err != nil {
+			return run, output, err
+		}
+	}
 	return run, output, nil
 }
 

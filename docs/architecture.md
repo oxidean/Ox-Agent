@@ -178,6 +178,10 @@ including Ox-Agent's event journal, before starting a work item to obtain a
 baseline; a dirty start has unavailable evidence. Changed paths are relative to
 the Ox-Agent project root, including when it is nested in a larger Git
 worktree. Missing baselines and Git-query failures remain distinct findings.
+Covered paths the work item has already been shown are content-hashed into
+`spec_seen`: unchanged paths do not re-fire findings, while a later edit or
+deletion of a seen path reports again — sibling merges are absorbed once
+instead of re-parking every collect.
 
 ## Harness model
 

@@ -26,8 +26,9 @@ type WorkItem struct {
 	BlockedFrom   string `json:"blocked_from,omitempty"`
 	CreatedAt     string `json:"created_at"`
 	UpdatedAt     string `json:"updated_at,omitempty"`
-	GitBaseline   string `json:"git_baseline,omitempty"`
-	Dir           string `json:"-"`
+	GitBaseline   string            `json:"git_baseline,omitempty"`
+	SpecSeen      map[string]string `json:"spec_seen,omitempty"`
+	Dir           string            `json:"-"`
 }
 
 // workRoot returns the .ox-agent/work directory under root.

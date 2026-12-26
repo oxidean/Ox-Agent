@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -45,6 +47,11 @@ type specEvaluation struct {
 	// gate — an unreadable spec tree under strict is a blocked input,
 	// not a pass.
 	coverageErr error
+	// seenUpdates carries the current content hashes of every
+	// spec-covered changed path evaluated this collect. The collect
+	// merges them into the work item's spec_seen only after the outcome
+	// applies durably, so failed or parked collects cannot absorb drift.
+	seenUpdates map[string]string
 }
 
 // evaluateSpecImpact reads the run's spec_impact declaration and checks
@@ -202,6 +209,11 @@ func (e *specEvaluation) coverageFindings(root string, item *state.WorkItem, out
 		}
 		return findings
 	}
+	// Novelty filter: only covered paths whose content differs from
+	// what this work item was last shown produce findings. Sibling
+	// merges are absorbed into spec_seen once; the item's own later
+	// touches re-fire on hash change.
+	changedPaths = e.novelCoveredPaths(root, item, changedPaths, validGlobs)
 	declared := make(map[string]bool)
 	for _, artifact := range artifactPaths(output["artifacts"]) {
 		if normalized := normalizeArtifactPath(artifact); normalized != "" {
@@ -245,6 +257,69 @@ func (e *specEvaluation) coverageFindings(root string, item *state.WorkItem, out
 		}
 	}
 	return findings
+}
+
+// novelCoveredPaths reduces changedPaths to covered paths whose content
+// differs from what the work item was last shown, and records the
+// current hash of every covered changed path into e.seenUpdates for
+// post-outcome absorption. A path is reportable when it is absent from
+// spec_seen, its hash changed, or its content is unreadable (deleted).
+func (e *specEvaluation) novelCoveredPaths(root string, item *state.WorkItem, changedPaths []string, validGlobs map[string][]string) []string {
+	var allGlobs []string
+	for _, globs := range validGlobs {
+		allGlobs = append(allGlobs, globs...)
+	}
+	if len(allGlobs) == 0 || len(changedPaths) == 0 {
+		return nil
+	}
+	e.seenUpdates = make(map[string]string)
+	var reportable []string
+	for _, changed := range changedPaths {
+		covered := false
+		for _, glob := range allGlobs {
+			if matchSpecGlob(glob, changed) {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			continue
+		}
+		hash := hashWorktreeFile(root, changed)
+		fingerprint := hash
+		if fingerprint == "" {
+			// Unreadable (deleted, unsafe, permission): record a sentinel
+			// so the absence itself is absorbed — otherwise a deleted
+			// covered path would re-fire on every collect.
+			fingerprint = specSeenUnreadable
+		}
+		e.seenUpdates[changed] = fingerprint
+		if seen, ok := item.SpecSeen[changed]; !ok || seen != fingerprint {
+			reportable = append(reportable, changed)
+		}
+	}
+	return reportable
+}
+
+// specSeenUnreadable is the spec_seen fingerprint for a covered path
+// whose worktree content cannot be hashed (deleted or unsafe). It never
+// collides with a SHA-256 hex digest.
+const specSeenUnreadable = "unreadable"
+
+// hashWorktreeFile returns the hex SHA-256 of a project-relative
+// worktree file's content, or "" when the path is unsafe or unreadable
+// (deleted, directory, permission). Pure Go — no git invocation.
+func hashWorktreeFile(root, name string) string {
+	cleaned := filepath.Clean(filepath.FromSlash(name))
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, ".."+string(filepath.Separator)) || filepath.IsAbs(cleaned) {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(root, cleaned))
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // journalSpecEvents records the evaluation in the item's journal, once
