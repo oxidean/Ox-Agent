@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "WI-0020",
+  "title": "Attribute spec drift per work item to stop sibling-baseline skew",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2026-12-26T11:26:23Z",
+  "updated_at": "2026-12-26T11:48:02Z",
+  "git_baseline": "1633fe948449812c4c276baa95e51ee0579c59ec",
+  "spec_seen": {
+    "docs/architecture.md": "d9f6a9ae541cb5d3f8c1f98f1925da686077a6f997e0f7d3a392a715139d369c",
+    "docs/site/architecture.mdx": "6c47b21f01ef90a1f2b98fe4fddc2470f591d33044a9bdb6d2e0d4f9d76ec6c0",
+    "internal/harness/run.go": "559c033563f3aebaf96e7f8a3f09bbb5256784c150d4a9527faa9d277e5f78e7",
+    "internal/harness/spec_seen_test.go": "d8fcf7a0b548de664722b8344082d6c1db225ef397289da579df2e921e460b4c",
+    "internal/harness/specs.go": "fba5df1c4be5c173924587bdbf13d0fba214039fecdc75b9c65effdc1624d127",
+    "internal/state/workitem.go": "5dcb24581b989e8830bf83f0e3a0b5cc3eee352d9f14b76bf9f8d1698dfdd206",
+    "schemas/work-item.schema.json": "9c720340b33ad016834e39f2bcb445f5fdabbe9010390b2c7d729094303b9253"
+  }
+}
