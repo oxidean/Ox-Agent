@@ -47,6 +47,12 @@
     "git_baseline": {
       "type": "string",
       "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "spec_seen": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
     }
   },
   "additionalProperties": true
