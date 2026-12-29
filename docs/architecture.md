@@ -121,6 +121,9 @@ archive      terminal: move work/active -> work/archived; refuses while
              the item has pending runs unless --force
 run pending  list runs awaiting collection with work item, skill,
              stage, timestamp, and an [archived]/[unknown] flag
+run validate schema-check a run's output.json against its skill's output
+             schema without collecting — a read-only pre-flight that
+             leaves run status untouched
 ```
 
 A **packet** (`runtime/runs/<run-id>/packet.json`) is the harness contract:

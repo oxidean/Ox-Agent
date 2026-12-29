@@ -158,6 +158,14 @@ Completion checks use only the latest run per skill or pipeline step: a
 collected run superseded by a newer retry no longer counts, so the skill is
 re-selected after the item is unblocked.
 
+### `ox-agent run validate <run-id>`
+
+Read-only pre-flight: check a run's `output.json` against the skill's output
+schema (plus artifact-path validity) and report `valid:` or `invalid:` without
+collecting. Collecting a schema-invalid output marks the run `failed`
+terminally, so agents should validate first — `run validate` leaves run
+status, the journal, and `.ox-agent/` state untouched.
+
 ### `ox-agent review <work-item>` / `ox-agent ship <work-item>`
 
 Shortcuts for `run --pipeline review` and `run --pipeline ship`.

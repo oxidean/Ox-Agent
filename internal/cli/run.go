@@ -78,8 +78,35 @@ func newRunCmd() *cobra.Command {
 	cmd.Flags().IntVar(&budget, "budget", 0, "token budget for the compiled packet")
 	cmd.Flags().BoolVar(&force, "force", false, "dispatch despite a pending run for the same skill")
 	cmd.Flags().StringVar(&pipelineName, "pipeline", "", "execute the named pipeline instead of a single stage skill")
-	cmd.AddCommand(newRunCollectCmd(), newRunPendingCmd())
+	cmd.AddCommand(newRunCollectCmd(), newRunPendingCmd(), newRunValidateCmd())
 	return cmd
+}
+
+// newRunValidateCmd builds the validate command — a read-only pre-flight
+// that checks a run's output.json against its skill schema without
+// collecting (which would mark schema failures terminally failed).
+func newRunValidateCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "validate <run-id>",
+		Short: "Validate a run's output.json against its skill schema without collecting",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			root, err := project.Find(".")
+			if err != nil {
+				return err
+			}
+			if _, err := harness.ValidateRunOutput(root, args[0]); err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "invalid: %s: %v\n", args[0], err)
+				return fmt.Errorf("validation failed")
+			}
+			run, err := harness.LoadRun(root, args[0])
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "valid: %s (%s)\n", run.RunID, run.Skill)
+			return nil
+		},
+	}
 }
 
 // newRunCollectCmd builds the collect command, validating a run's output.

@@ -182,3 +182,59 @@ func writeCLIOutput(t *testing.T, root, runID string) {
 		t.Fatalf("writing output.json: %v", err)
 	}
 }
+
+// TestRunValidate covers the run validate pre-flight command.
+func TestRunValidate(t *testing.T) {
+	dir := initRunProject(t)
+	out, err := runCLI(t, "run", "WI-0001")
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	runID := ""
+	for _, field := range strings.Fields(out) {
+		if strings.HasPrefix(field, "run_") {
+			runID = field
+			break
+		}
+	}
+	if runID == "" {
+		t.Fatalf("no run id in output:\n%s", out)
+	}
+
+	// No output.json yet → invalid.
+	_, err = runCLI(t, "run", "validate", runID)
+	if err == nil {
+		t.Fatal("run validate succeeded with no output.json; want error")
+	}
+
+	// Valid output → exit clean with 'valid:' line.
+	writeCLIOutput(t, dir, runID)
+	out, err = runCLI(t, "run", "validate", runID)
+	if err != nil {
+		t.Fatalf("run validate on valid output: %v", err)
+	}
+	if !strings.Contains(out, "valid:") || !strings.Contains(out, runID) {
+		t.Fatalf("run validate output = %q", out)
+	}
+
+	// Schema-invalid output → error with 'invalid:' guidance.
+	writeCLIInvalid(t, dir, runID)
+	_, err = runCLI(t, "run", "validate", runID)
+	if err == nil {
+		t.Fatal("run validate succeeded on schema-invalid output; want error")
+	}
+
+	// Unknown run id → error.
+	if _, err := runCLI(t, "run", "validate", "run_nonexistent"); err == nil {
+		t.Fatal("run validate on unknown run succeeded; want error")
+	}
+}
+
+// writeCLIInvalid drops a schema-invalid output.json into a run dir.
+func writeCLIInvalid(t *testing.T, root, runID string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, ".ox-agent", "runtime", "runs", runID, "output.json"),
+		[]byte(`{"nonsense": true}`), 0o644); err != nil {
+		t.Fatalf("writing invalid output.json: %v", err)
+	}
+}
