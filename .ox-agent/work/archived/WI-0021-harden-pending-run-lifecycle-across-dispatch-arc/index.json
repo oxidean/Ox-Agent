@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "WI-0021",
+  "title": "harden pending-run lifecycle across dispatch archive and triage",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2026-12-29T17:45:51Z",
+  "updated_at": "2026-12-29T18:13:44Z",
+  "git_baseline": "ca79dbd3418373cac66813fd48afb4cf71227da3",
+  "spec_seen": {
+    "docs/architecture.md": "06eafa2f0d9424999ba8ca7afdc2cafb5bceb87e63606df494405eba58d1cbdd",
+    "docs/site/architecture.mdx": "84e03f2ad7fbb6ba789e0383b82786df2491464f2e7a527e8b71efc6047510bc",
+    "internal/harness/pending_lifecycle_test.go": "1d5fb4c7d024ccbbae93731fd706e00c9a398fa9ba844ae2b391ed6c01a6b9b7",
+    "internal/harness/run.go": "e0899017246bab006d2e5b7515dcbf417b8675899a575eebe93dae232af3c764"
+  }
+}
