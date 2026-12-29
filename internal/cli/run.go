@@ -15,6 +15,7 @@ import (
 func newRunCmd() *cobra.Command {
 	var stage, skill, integration, pipelineName string
 	var budget int
+	var force bool
 	cmd := &cobra.Command{
 		Use:   "run <work-item>",
 		Short: "Dispatch a skill invocation for a work item",
@@ -32,7 +33,7 @@ func newRunCmd() *cobra.Command {
 				return fmt.Errorf("%s is blocked (from %s); unblock it first", item.ID, item.BlockedFrom)
 			}
 			if pipelineName != "" {
-				return runPipeline(cmd, root, item, pipelineName, integration, budget)
+				return runPipeline(cmd, root, item, pipelineName, integration, budget, force)
 			}
 			if item.CurrentStage == "intake" {
 				if _, err := item.Advance(root, "ox-agent"); err != nil {
@@ -53,7 +54,7 @@ func newRunCmd() *cobra.Command {
 					return err
 				}
 			}
-			req := harness.DispatchRequest{Skill: skill, Stage: stage, Integration: integration, Budget: budget}
+			req := harness.DispatchRequest{Skill: skill, Stage: stage, Integration: integration, Budget: budget, Force: force}
 			run, err := harness.Dispatch(cmd.Context(), root, item, req)
 			if err != nil {
 				return handleGateError(root, err)
@@ -75,6 +76,7 @@ func newRunCmd() *cobra.Command {
 	cmd.Flags().StringVar(&skill, "skill", "", "skill override (default: first pending stage skill)")
 	cmd.Flags().StringVar(&integration, "harness", "", "integration name (default: project default)")
 	cmd.Flags().IntVar(&budget, "budget", 0, "token budget for the compiled packet")
+	cmd.Flags().BoolVar(&force, "force", false, "dispatch despite a pending run for the same skill")
 	cmd.Flags().StringVar(&pipelineName, "pipeline", "", "execute the named pipeline instead of a single stage skill")
 	cmd.AddCommand(newRunCollectCmd(), newRunPendingCmd())
 	return cmd
@@ -119,7 +121,9 @@ func newRunCollectCmd() *cobra.Command {
 	}
 }
 
-// newRunPendingCmd lists runs awaiting collection.
+// newRunPendingCmd lists runs awaiting collection with enough context to
+// triage orphans: work item, skill, stage, age, and a flag for runs whose
+// work item is archived or missing.
 func newRunPendingCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "pending",
@@ -134,8 +138,19 @@ func newRunPendingCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, id := range pending {
-				fmt.Fprintf(cmd.OutOrStdout(), "pending: %s\n", id)
+			out := cmd.OutOrStdout()
+			for _, run := range pending {
+				flag := ""
+				if item, err := state.Resolve(root, run.WorkItemID); err != nil {
+					flag = "unknown"
+				} else if item.State == "archived" {
+					flag = "archived"
+				}
+				line := fmt.Sprintf("pending: %s  %s  %s  %s  %s", run.RunID, run.WorkItemID, run.Skill, run.Stage, run.CreatedAt)
+				if flag != "" {
+					line += "  [" + flag + "]"
+				}
+				fmt.Fprintln(out, line)
 			}
 			return nil
 		},
@@ -183,7 +198,7 @@ func printIntegrateReport(cmd *cobra.Command, report *project.IntegrateReport) {
 
 // runPipeline dispatches every ready step of a pipeline up to the policy's
 // parallel-agent budget, or reports progress when nothing is dispatchable.
-func runPipeline(cmd *cobra.Command, root string, item *state.WorkItem, name, integration string, budget int) error {
+func runPipeline(cmd *cobra.Command, root string, item *state.WorkItem, name, integration string, budget int, force bool) error {
 	pipe, err := pipeline.Load(root, name)
 	if err != nil {
 		return err
@@ -226,7 +241,7 @@ func runPipeline(cmd *cobra.Command, root string, item *state.WorkItem, name, in
 				}
 				run, err := harness.Dispatch(cmd.Context(), root, item, harness.DispatchRequest{
 					Skill: status.Step.Skill, Stage: stage, Integration: integration,
-					Pipeline: pipe.Name, StepID: status.Step.ID, Budget: budget,
+					Pipeline: pipe.Name, StepID: status.Step.ID, Budget: budget, Force: force,
 				})
 				if err != nil {
 					return err
@@ -302,5 +317,5 @@ func runNamedPipeline(cmd *cobra.Command, ref, name string) error {
 	if err != nil {
 		return err
 	}
-	return runPipeline(cmd, root, item, name, "", 0)
+	return runPipeline(cmd, root, item, name, "", 0, false)
 }

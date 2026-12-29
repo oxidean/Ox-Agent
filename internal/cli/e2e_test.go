@@ -141,6 +141,24 @@ func pumpStageRuns(t *testing.T, root, wi string) {
 			if strings.Contains(err.Error(), "already collected") {
 				return
 			}
+			if strings.Contains(err.Error(), "already dispatched") {
+				// A gated collect leaves its run pending; the dedup guard
+				// refuses re-dispatch. Collect the pending run instead —
+				// if the gate is still closed the run stays pending and
+				// the outer loop resolves it via transition.
+				for _, runID := range pendingRuns(t, root) {
+					writeRunOutput(t, root, runID)
+					if _, err := runCLI(t, "run", "collect", runID); err != nil {
+						if !strings.Contains(err.Error(), "no lifecycle path") && !strings.Contains(err.Error(), "approval") {
+							t.Fatalf("collect %s: %v", runID, err)
+						}
+					}
+				}
+				if len(pendingRuns(t, root)) > 0 {
+					return
+				}
+				continue
+			}
 			t.Fatalf("run: %v", err)
 		}
 		runID := ""

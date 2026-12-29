@@ -109,13 +109,18 @@ swapping the mapping.
 ```text
 start        create work item -> state: intake
 run          resolve stage skill -> compile packet -> dispatch to harness
-             (dispatch writes runtime/runs/<id>/ and returns)
+             (dispatch writes runtime/runs/<id>/ and returns; a second
+             dispatch for the same work-item+skill is refused while a
+             run is pending — collect it, delete its run dir, or --force)
 collect      validate output.json against the skill's output schema,
              journal the result, apply next_action
 advance      manually move to the next profile stage
 review/ship  run the review/ship pipelines (DAGs, parallel-aware)
 transition   any legal lifecycle edge; gates may require --by approver
-archive      terminal: move work/active -> work/archived
+archive      terminal: move work/active -> work/archived; refuses while
+             the item has pending runs unless --force
+run pending  list runs awaiting collection with work item, skill,
+             stage, timestamp, and an [archived]/[unknown] flag
 ```
 
 A **packet** (`runtime/runs/<run-id>/packet.json`) is the harness contract:
