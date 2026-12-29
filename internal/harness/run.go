@@ -461,14 +461,22 @@ func collectLocked(root string, run *Run) (*Run, map[string]any, error) {
 	if err != nil {
 		return run, nil, fmt.Errorf("run %s has no output.json yet: %w", runID, err)
 	}
-	skill := strings.TrimPrefix(run.Skill, "ox-agent/")
-	schemaPath := filepath.Join(root, ".ox-agent", "skills", skill, "schemas", "output.schema.json")
-	if err := contract.ValidateFile(schemaPath, outputData); err != nil {
+	output, verr := validateRunOutput(root, run, outputData)
+	if verr != nil {
+		var checkErr *outputCheckError
+		if !errors.As(verr, &checkErr) {
+			// Unparseable JSON — same contract as before: plain error,
+			// run untouched.
+			return nil, nil, verr
+		}
 		if deferred := deferForJournaledOutcome(root, run); deferred != "" {
-			return run, nil, fmt.Errorf("output for %s failed validation: %w (%s)", runID, err, deferred)
+			if checkErr.kind == "schema" {
+				return run, output, fmt.Errorf("output for %s failed validation: %w (%s)", runID, checkErr.err, deferred)
+			}
+			return run, output, fmt.Errorf("invalid artifact path for %s: %w (%s)", runID, checkErr.err, deferred)
 		}
 		run.Status = "failed"
-		run.Error = "output failed schema validation: " + err.Error()
+		run.Error = checkErr.Error()
 		saveErr := run.save(root)
 		var appendErr error
 		if saveErr == nil {
@@ -483,41 +491,17 @@ func collectLocked(root string, run *Run) (*Run, map[string]any, error) {
 		}
 		if appendErr != nil {
 			run.rememberPendingEvent("skill.failed")
-			saveErr = run.save(root)
-		}
-		return run, nil, fmt.Errorf("output for %s failed validation: %w (record failures: save=%v event=%v)", runID, err, saveErr, appendErr)
-	}
-	var output map[string]any
-	if err := json.Unmarshal(outputData, &output); err != nil {
-		return nil, nil, fmt.Errorf("parsing output.json: %w", err)
-	}
-	if err := validateArtifactPaths(output["artifacts"]); err != nil {
-		// Declared artifact paths land in committed work-item directories:
-		// a path like "WI-0005*/plan.md" creates a literal-star directory
-		// that fails Windows checkout outright (#52). Fail like a schema
-		// error so the run is re-dispatchable after the skill corrects it.
-		if deferred := deferForJournaledOutcome(root, run); deferred != "" {
-			return run, output, fmt.Errorf("invalid artifact path for %s: %w (%s)", runID, err, deferred)
-		}
-		run.Status = "failed"
-		run.Error = "invalid artifact path: " + err.Error()
-		saveErr := run.save(root)
-		var appendErr error
-		if saveErr == nil {
-			// Same durability + dedupe contract as the schema-failure
-			// path above (#53).
-			appendErr = journalFailureOnce(root, item, run)
-		}
-		if appendErr != nil {
-			run.rememberPendingEvent("skill.failed")
 			if saveErr == nil {
 				saveErr = run.save(root)
 			}
 		}
-		// Surface persistence failures alongside the path error: a run
-		// that stayed pending or failed without its event must be visible,
-		// not silently reconcilable.
-		return run, output, fmt.Errorf("invalid artifact path for %s: %w (record failures: save=%v event=%v)", runID, err, saveErr, appendErr)
+		// Surface persistence failures alongside the validation error:
+		// a run that stayed pending or failed without its event must be
+		// visible, not silently reconcilable.
+		if checkErr.kind == "schema" {
+			return run, output, fmt.Errorf("output for %s failed validation: %w (record failures: save=%v event=%v)", runID, checkErr.err, saveErr, appendErr)
+		}
+		return run, output, fmt.Errorf("invalid artifact path for %s: %w (record failures: save=%v event=%v)", runID, checkErr.err, saveErr, appendErr)
 	}
 	// Spec reconciliation evaluates before the outcome applies: the
 	// evaluation reads the declared spec_impact plus coverage analysis,
@@ -715,6 +699,62 @@ func collectLocked(root string, run *Run) (*Run, map[string]any, error) {
 		}
 	}
 	return run, output, nil
+}
+
+// outputCheckError classifies collect's pre-outcome validation failures.
+// kind is "schema" or "artifact" — both fail the run when collecting;
+// anything else ValidateRunOutput returns (missing file, unparseable
+// JSON, unknown run) leaves the run untouched.
+type outputCheckError struct {
+	kind  string
+	label string
+	err   error
+}
+
+func (e *outputCheckError) Error() string { return e.label + ": " + e.err.Error() }
+func (e *outputCheckError) Unwrap() error { return e.err }
+
+// ValidateRunOutput performs collect's pre-outcome checks on a run's
+// output.json — schema validation plus artifact-path rules — and returns
+// the parsed document. It mutates nothing: no run.save, no journal, no
+// spec_seen update, no sweep, no work-item lock. `run validate` exposes
+// it as a pre-flight so agents can catch schema mistakes before collect
+// marks the run failed (a terminal state).
+func ValidateRunOutput(root, runID string) (map[string]any, error) {
+	run, err := LoadRun(root, runID)
+	if err != nil {
+		return nil, err
+	}
+	outputData, err := os.ReadFile(filepath.Join(run.Dir, "output.json"))
+	if err != nil {
+		return nil, fmt.Errorf("run %s has no output.json yet: %w", runID, err)
+	}
+	return validateRunOutput(root, run, outputData)
+}
+
+// validateRunOutput validates raw output bytes against the run skill's
+// output schema and artifact-path rules. Schema violations come back as
+// *outputCheckError so collect can tell fail-the-run checks apart from
+// transport problems; the parsed document is returned even when the
+// artifact-path check fails (matching collect's historical returns).
+func validateRunOutput(root string, run *Run, outputData []byte) (map[string]any, error) {
+	skill := strings.TrimPrefix(run.Skill, "ox-agent/")
+	schemaPath := filepath.Join(root, ".ox-agent", "skills", skill, "schemas", "output.schema.json")
+	if err := contract.ValidateFile(schemaPath, outputData); err != nil {
+		return nil, &outputCheckError{kind: "schema", label: "output failed schema validation", err: err}
+	}
+	var output map[string]any
+	if err := json.Unmarshal(outputData, &output); err != nil {
+		return nil, fmt.Errorf("parsing output.json: %w", err)
+	}
+	if err := validateArtifactPaths(output["artifacts"]); err != nil {
+		// Declared artifact paths land in committed work-item directories:
+		// a path like "WI-0005*/plan.md" creates a literal-star directory
+		// that fails Windows checkout outright (#52). Fail like a schema
+		// error so the run is re-dispatchable after the skill corrects it.
+		return output, &outputCheckError{kind: "artifact", label: "invalid artifact path", err: err}
+	}
+	return output, nil
 }
 
 // unsafeArtifactChars matches characters that are legal on POSIX filesystems

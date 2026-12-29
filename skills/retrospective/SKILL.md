@@ -10,6 +10,7 @@ Analyze a completed work item for quality, cost, rework, and process improvement
 ## Invocation contract
 
 - You run against a work-item packet (JSON): `context` carries the bounded inputs, `constraints` the limits, and `output` declares where to write your result (`output.path`, relative to `.ox-agent/`) and the schema it must satisfy (`output.schema`). `work_item_dir` and `artifacts_dir` give the resolved `.ox-agent`-relative paths of the work item's directory and its artifact directory.
+- Read the schema file at `output.schema` (resolved under `.ox-agent/`) before writing — `eval` flags and finding shapes are per-skill and only the schema is authoritative. Pre-flight with `ox-agent run validate <run-id>` before declaring the run complete.
 - Write exactly one JSON object to `output.path`. `ox-agent` schema-validates it on collection, journals the outcome, and applies your declared `next_action`.
 - `next_action.type` must be one of `advance_stage` (unit of work done — move to the next stage), `retry` (needs another pass — the run does not count as done, so the skill stays dispatchable), `escalate` (blocked on work — needs a human), `await_input` (needs a human answer — the run files a durable request and stays dispatchable), or `complete` (stage/pipeline finished). Always include a `reason`.
 - On `escalate` the runtime files a durable input request and marks the item blocked — the human answers asynchronously via `ox-agent input respond`; do not wait for an in-turn reply.
