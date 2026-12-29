@@ -57,7 +57,7 @@ type Run struct {
 	// seen during this collect — the sweep deletes nothing it cannot
 	// account for and never fails the collection.
 	SweepWarnings []string `json:"-"`
-	Dir          string   `json:"-"`
+	Dir           string   `json:"-"`
 }
 
 // DispatchRequest describes one skill invocation to dispatch.
@@ -68,6 +68,10 @@ type DispatchRequest struct {
 	Pipeline    string
 	StepID      string
 	Budget      int
+	// Force bypasses the pending-run dedup guard: a second dispatch for
+	// the same (work item, skill) is refused while a run is pending unless
+	// Force is set.
+	Force bool
 }
 
 // runsDir returns the runtime/runs directory under root.
@@ -101,8 +105,8 @@ func LoadRun(root, runID string) (*Run, error) {
 	return &run, nil
 }
 
-// PendingRuns lists run ids awaiting collection.
-func PendingRuns(root string) ([]string, error) {
+// PendingRuns lists runs awaiting collection, oldest first.
+func PendingRuns(root string) ([]*Run, error) {
 	entries, err := os.ReadDir(runsDir(root))
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -110,17 +114,56 @@ func PendingRuns(root string) ([]string, error) {
 		}
 		return nil, err
 	}
-	var out []string
+	var out []*Run
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
 		run, err := LoadRun(root, entry.Name())
 		if err == nil && run.Status == "pending" {
-			out = append(out, run.RunID)
+			out = append(out, run)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Run) int {
+		if a.CreatedAt != b.CreatedAt {
+			return strings.Compare(a.CreatedAt, b.CreatedAt)
+		}
+		return strings.Compare(a.RunID, b.RunID)
+	})
+	return out, nil
+}
+
+// PendingRunsForItem lists pending runs belonging to one work item.
+func PendingRunsForItem(root, itemID string) ([]*Run, error) {
+	pending, err := PendingRuns(root)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Run
+	for _, run := range pending {
+		if run.WorkItemID == itemID {
+			out = append(out, run)
 		}
 	}
 	return out, nil
+}
+
+// pendingMatch returns the pending run already dispatched for the same
+// (work item, skill) pair, or nil. A work item legitimately runs a given
+// skill once; stage and pipeline step are deliberately not part of the
+// key.
+func pendingMatch(root, itemID, skill string) (*Run, error) {
+	pending, err := PendingRuns(root)
+	if err != nil {
+		return nil, err
+	}
+	var match *Run
+	for _, run := range pending {
+		if run.WorkItemID == itemID && run.Skill == skill && laterRun(run, match) {
+			match = run
+		}
+	}
+	return match, nil
 }
 
 // NextSkill picks the first stage_skills entry for the stage that has no
@@ -156,6 +199,15 @@ func Dispatch(ctx context.Context, root string, item *state.WorkItem, req Dispat
 	packet, err := appctx.Compile(root, item, req.Skill, req.Stage, req.Budget, rel+"/output.json")
 	if err != nil {
 		return nil, err
+	}
+	if !req.Force {
+		match, err := pendingMatch(root, item.ID, packet.Skill)
+		if err != nil {
+			return nil, err
+		}
+		if match != nil {
+			return nil, fmt.Errorf("pending run %s already dispatched for %s/%s — collect it, delete its run dir, or re-dispatch with --force", match.RunID, item.ID, packet.Skill)
+		}
 	}
 	runDir := filepath.Join(root, ".ox-agent", filepath.FromSlash(rel))
 	if err := os.MkdirAll(runDir, 0o755); err != nil {

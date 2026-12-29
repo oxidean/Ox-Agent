@@ -146,6 +146,7 @@ func newUnblockCmd() *cobra.Command {
 // archived bucket.
 func newArchiveCmd() *cobra.Command {
 	var reason, by string
+	var force bool
 	cmd := &cobra.Command{
 		Use:     "archive <work-item>",
 		Short:   "Archive a work item",
@@ -159,6 +160,19 @@ func newArchiveCmd() *cobra.Command {
 			item, err := state.Resolve(root, args[0])
 			if err != nil {
 				return err
+			}
+			if !force {
+				pending, err := harness.PendingRunsForItem(root, item.ID)
+				if err != nil {
+					return err
+				}
+				if len(pending) > 0 {
+					ids := make([]string, 0, len(pending))
+					for _, run := range pending {
+						ids = append(ids, run.RunID)
+					}
+					return fmt.Errorf("%s has %d pending run(s) awaiting collection: %s — collect them, delete their run dirs, or archive with --force", item.ID, len(pending), strings.Join(ids, ", "))
+				}
 			}
 			if err := item.Archive(root, "cli", by, reason); err != nil {
 				return handleGateError(root, err)
@@ -182,6 +196,7 @@ func newArchiveCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "reason recorded on the archive event")
 	cmd.Flags().StringVar(&by, "by", "", "approver name for human-gated archives")
+	cmd.Flags().BoolVar(&force, "force", false, "archive despite pending runs awaiting collection")
 	return cmd
 }
 
