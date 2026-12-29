@@ -92,3 +92,16 @@ validation and BURNS the run (status failed, re-dispatch required).
 Before writing any output.json, check that skill's
 `schemas/output.schema.json` for the exact `eval` properties and
 finding object shape rather than copying a sibling skill's output.
+
+## Shipping collects need the human gate cleared FIRST
+
+A shipping run's `next_action: advance_stage` cannot cross the
+human-gated `shipping → shipped` lifecycle edge — `run collect` fails
+with "no lifecycle path shipping → retrospecting", restores the run to
+`pending`, and nothing advances. WI-0020's shipping run sat uncollected
+~24h because of this; WI-0021 hit it again on the first collect attempt.
+Correct order: merge the PR → `ox-agent transition <wi> shipped --by
+<name>` → THEN `ox-agent run collect <shipping-run>` — the collect's
+advance_stage completes `shipped → retrospecting`. The new dedup guard
+(WI-0021) makes the stranded pending run visible via `run pending`
+immediately instead of silently accumulating.

@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2026-12-26T11:41:26Z"
+generated_at: "2026-12-29T18:13:45Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -16,6 +16,10 @@ files:
     - path: context/decisions/ADR-0004-spec-drift-seen-set.md
       sha256: df764ac6fa7886069122d2177c6e283e94c414586696b8a7b6728b7ccde4dff3
       bytes: 4346
+      kind: decision
+    - path: context/decisions/ADR-0005-pending-run-lifecycle-guards.md
+      sha256: 27de5579d65d47207fa04217c0521fca6d3a666bb4f81641f7c1dbc612d065b2
+      bytes: 2960
       kind: decision
     - path: context/project.yaml
       sha256: fcd2d293e2b935b286e3bf107a5795a25cd2c9294582bb37b4c86c6460c1c03e
@@ -60,6 +64,10 @@ files:
         - internal/cli/cli_test.go
         - docs/cli.md
         - docs/site/cli.mdx
+    - path: context/specs/harden-pending-run-lifecycle-across-dispatch-arc.md
+      sha256: bb020695766c3b9406b2927451b22a4353b7f7fe2ded9d4ef8edbe11c96ed3c1
+      bytes: 4271
+      kind: spec
     - path: context/specs/materialized-index-for-event-journal-reads.md
       sha256: ff4d507f45da4e1c73b86f2e6061adad5bdbdc340bcee1eaf2686b7babafef95
       bytes: 6930
@@ -84,6 +92,6 @@ files:
         - docs/site/cli.mdx
         - .ox-agent/context/specs/README.md
     - path: context/standards/spec-impact-and-config.md
-      sha256: 971b76ec8397c675016e9d5e414b321d2ea9f13d3f532c68805afa3afa954c79
-      bytes: 3913
+      sha256: 1b580d7df18b22b1d73b95fbe3142e434414cf769f70c205ba07b463564c970f
+      bytes: 5707
       kind: standard
