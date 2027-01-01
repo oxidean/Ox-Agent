@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fsnotify/fsnotify"
+
 	"github.com/oxidean/Ox-Agent/internal/filelock"
 	"github.com/oxidean/Ox-Agent/internal/state"
 	"gopkg.in/yaml.v3"
@@ -698,7 +700,9 @@ type WaitOptions struct {
 // Wait polls a request with exponential backoff until it reaches a
 // terminal status, the timeout elapses, or ctx is cancelled. The backoff
 // bounds each turn's cost — async agents call it briefly per turn while
-// daemons can let it sit.
+// daemons can let it sit. When fsnotify is available the request file is
+// watched so an answer wakes the waiter immediately; the backoff poll
+// stays as fallback for dropped events or watcher setup failure.
 func Wait(ctx context.Context, root, id string, opts WaitOptions) (*Request, error) {
 	if opts.Interval <= 0 {
 		opts.Interval = 5 * time.Second
@@ -711,6 +715,20 @@ func Wait(ctx context.Context, root, id string, opts WaitOptions) (*Request, err
 	}
 	deadline := time.Now().Add(opts.Timeout)
 	gap := opts.Interval
+
+	var events chan fsnotify.Event
+	var watcher *fsnotify.Watcher
+	if w, err := fsnotify.NewWatcher(); err == nil {
+		if err := w.Add(dir(root)); err == nil {
+			watcher, events = w, w.Events
+		} else {
+			w.Close()
+		}
+	}
+	if watcher != nil {
+		defer watcher.Close()
+	}
+	want := id + ".yaml"
 	for {
 		req, err := Load(root, id)
 		if err != nil {
@@ -728,11 +746,22 @@ func Wait(ctx context.Context, root, id string, opts WaitOptions) (*Request, err
 				wait = remaining
 			}
 		}
+		timer := time.NewTimer(wait)
+		gap = time.Duration(math.Min(float64(gap)*opts.Factor, float64(opts.MaxInterval)))
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return req, ctx.Err()
-		case <-time.After(wait):
+		case <-timer.C:
+		case ev, ok := <-events:
+			timer.Stop()
+			if !ok {
+				events = nil
+				continue
+			}
+			if filepath.Base(ev.Name) != want {
+				continue
+			}
 		}
-		gap = time.Duration(math.Min(float64(gap)*opts.Factor, float64(opts.MaxInterval)))
 	}
 }
