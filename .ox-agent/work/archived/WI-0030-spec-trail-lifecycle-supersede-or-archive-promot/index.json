@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "WI-0030",
+  "title": "spec-trail lifecycle: supersede or archive promoted specs",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2027-01-01T22:57:03Z",
+  "updated_at": "2027-01-01T23:13:25Z",
+  "git_baseline": "dd270a608706e917f38bd8403c0c289c72a810bb",
+  "spec_seen": {
+    ".ox-agent/context/specs/README.md": "7e06dfa28a26b61d38bca94d57a5c436db3fc2a6b753e22bc1e4fe77641567db",
+    "docs/cli.md": "f1318fdd73b99138c5ddefb30a95459d0d73a8c08d94012982b243ed8fb14845",
+    "docs/site/cli.mdx": "0194f4196c41c94c8c6cc720411c44d49837798340c6799724eb7daa89fc763f",
+    "internal/appctx/frontmatter.go": "6cdb4ca152038e84cd0860e3822776542502141fe97c067165afe8d5c1565f43",
+    "internal/appctx/index.go": "871410d5c9da81cef45cfc4d0ba0ec4f7ddba068162b03c1f7ef81936f2a7db5",
+    "internal/appctx/lifecycle.go": "6f936f7afddc9c1faa671d97f679c948f34c77c025f6814bc0074ec20ae78ec2",
+    "internal/appctx/lifecycle_test.go": "94ef606605451974c103a293022bc0eff06eb79d23d16d3dc27c30d7bfe47da0",
+    "internal/appctx/packet.go": "de15b5e2ad831fef1f99883cad27b27b754e25945534acc0f216c98b1f94a859",
+    "internal/cli/cli_test.go": "5d922f341d0160eaa048d99e0e1ce0ccc5b2af84ec73e043e8bc675860b99cdf",
+    "internal/cli/spec.go": "24cff4a5fd0784a881495c7af5581ef51fa60ed72085d09d97ab7919701d60c4",
+    "internal/harness/specs_test.go": "abcaad771b8659d5c132c7f038f7255cb34287a0f0428455628fa340ad540548"
+  }
+}
