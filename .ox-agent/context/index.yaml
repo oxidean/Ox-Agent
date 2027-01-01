@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2027-01-01T22:42:46Z"
+generated_at: "2027-01-01T22:49:42Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -44,6 +44,10 @@ files:
     - path: context/specs/attribute-spec-drift-per-work-item-to-stop-sibli.md
       sha256: 72c5fd0e17c78735467d96dd1d8541f239f1d29e5be4a04554bae60bb000997c
       bytes: 5746
+      kind: spec
+    - path: context/specs/binary-size-measurement-and-diet-assessment.md
+      sha256: 5b144da41b13415abea422163175bd221582dd39f09893f4b2441e2750bfd598
+      bytes: 556
       kind: spec
     - path: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md
       sha256: 58d46a4ff9fab29760f4af1e531661d9253b783b83de8a2cafe1142fd7309657
