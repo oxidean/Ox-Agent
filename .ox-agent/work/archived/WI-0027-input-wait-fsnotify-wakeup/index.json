@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "WI-0027",
+  "title": "input wait fsnotify wakeup",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2027-01-01T22:12:12Z",
+  "updated_at": "2027-01-01T22:22:35Z",
+  "git_baseline": "a5046920d1112fb591807c402ae9f7d111708d24"
+}

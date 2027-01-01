@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2027-01-01T22:04:03Z"
+generated_at: "2027-01-01T22:22:25Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -91,6 +91,10 @@ files:
     - path: context/specs/harden-pending-run-lifecycle-across-dispatch-arc.md
       sha256: bb020695766c3b9406b2927451b22a4353b7f7fe2ded9d4ef8edbe11c96ed3c1
       bytes: 4271
+      kind: spec
+    - path: context/specs/input-wait-fsnotify-wakeup.md
+      sha256: 63257da91dacefeabfb60765dc2981f8b6a259c9a696857d35f252bc335df25d
+      bytes: 1127
       kind: spec
     - path: context/specs/materialized-index-for-event-journal-reads.md
       sha256: ff4d507f45da4e1c73b86f2e6061adad5bdbdc340bcee1eaf2686b7babafef95
