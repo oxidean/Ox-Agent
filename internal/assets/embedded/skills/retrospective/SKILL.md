@@ -22,7 +22,7 @@ Analyze a completed work item for quality, cost, rework, and process improvement
 
 ## Produces
 
-- a retro summary in `summary`/`findings`; durable learnings promoted into `context/standards/` or `context/decisions/` so later packets inherit them.
+- a retro summary in `summary`/`findings`; durable learnings promoted into `context/standards/<topic>.md` as appended `##` sections (create a new topic file when none fits — never rewrite existing sections) and decisions into `context/decisions/ADR-NNNN-<slug>.md` at the next sequential number, so later packets inherit them.
 
 ## Spec reconciliation
 

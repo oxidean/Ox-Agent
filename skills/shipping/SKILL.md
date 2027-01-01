@@ -28,6 +28,16 @@ Prepare a verified work item for delivery with release notes, rollout evidence, 
 
 - When the item's `spec.md` should inform future work, promote it with `ox-agent context promote <wi>` before finishing — `archive` prints the same hint for an unpromoted spec.
 
+## Ship ordering
+
+The ship sequence has a hard order — collect this run only after the human gate clears:
+
+1. Merge the delivery PR.
+2. Promote the spec: `ox-agent context promote <wi>`.
+3. Clear the human-gated `shipping → shipped` transition (`ox-agent transition <wi> shipped --by <name>` — a pending approval request resolves it).
+4. Collect this run LAST of the shipping actions: its `next_action: advance_stage` crosses `shipped → retrospecting`. Collecting while still in `shipping` fails with "no lifecycle path" and strands the run pending.
+5. After retrospective/progress, `ox-agent archive <wi>` and commit `.ox-agent` state on a separate `chore/wi-NNNN-state` branch — never mixed into the feature PR.
+
 ## Operating rules
 
 - Load only the current work-item packet and referenced artifacts.

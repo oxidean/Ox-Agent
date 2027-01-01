@@ -22,7 +22,7 @@ Run structured divergent and convergent analysis for a work item while preservin
 
 ## Produces
 
-- candidate directions as `artifacts` (one per option) with tradeoffs and open questions in `findings`; feeds `specify` once a direction is chosen.
+- candidate directions as `artifacts` (one per option) with tradeoffs and open questions in `findings`; each candidate names a ready-to-run `ox-agent start "<title>"` line (imperative, scope-bounded, matching work-item title style) so selected options file mechanically. Feeds `specify` once a direction is chosen.
 
 ## Spec reconciliation
 
