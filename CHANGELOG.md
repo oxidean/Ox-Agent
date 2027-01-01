@@ -10,113 +10,44 @@ work and minor-release summaries.
 
 ### Fixed
 
-- **CodeRabbit review hardening (OxL findings round 6)** — `Collect`
-  checks BOTH outcome event types on replay AND before any
-  validation-failure append, so a `skill.completed` journaled before an
-  `output.json` rewrite cannot double the run as `skill.failed`; run-scoped input requests dedupe on
-  question+options so a drifted question refuses instead of stacking a
-  second request. `clean_text.py --in-place` falls back to `O_RDONLY`
-  when `O_RDWR` is denied — an already-clean read-only file passes as a
-  no-op again — caps the backup reread at `MAX_INPUT_BYTES`, derives
-  backup permissions from the bound descriptor, and no longer lets a
-  failed `close()` mask the clean exit-2 contract. `lock_inplace_fd`
-  retries only genuine contention errnos (ENOLCK surfaces immediately)
-  and takes the `msvcrt` lock even on empty files — LockFile permits
-  ranges beyond EOF, and skipping exclusion let a torn read pass. The
-  watermarks helper passes the owner's native Windows PID to the
-  watchdog when `/proc` exposes it, detects zombie owners via
-  `/proc`/`ps`, sizes the supervisor cap off `WATERMARKS_LOCK_SECONDS`,
-  and propagates hold-removal failures instead of reporting
-  `LEFT_RUNNING`. Docs restore the full
-  `WATERMARKS_SERVER_API_KEY` variable name and the `.ox-agent/pipelines/`
-  fork path. (#53)
-
-- **CodeRabbit review hardening (OxL findings round 5)** — `Collect`
-  reloads the run under the per-item lock before acting, so a stale
-  pre-queue snapshot cannot apply an already-collected outcome a second
-  time; a journaled outcome is now authoritative — a retry whose
-  `output.json` drifted post-journal is refused and the run restored to
-  `pending` rather than applying an outcome the journal never saw — and
-  error paths return the run so reconcile warnings still surface.
-  `clean_text.py --in-place` opens the target `O_RDWR | O_BINARY`
-  (byte-exact on Windows), serializes the whole read/backup/rewrite
-  critical section on an inode-bound `flock` — or `msvcrt.locking` on
-  Windows — reads backup bytes through
-  the bound descriptor so a parent-directory swap cannot back up the
-  wrong file, treats `close()` write-back errors as suspect, and refuses
-  hard-linked inputs whose siblings would be silently rewritten. The
-  watermarks lifecycle lock now uses `flock(1)` with a `python3` helper
-  where it is absent (`fcntl` on POSIX, `msvcrt.locking` plus a
-  `ctypes`-based parent liveness check on Windows — `os.kill(pid, 0)`
-  maps to `TerminateProcess` there, not an existence check) — replacing
-  the mkdir fallback whose rename-claim reclaim had a residual race —
-  bounded by `WATERMARKS_LOCK_SECONDS`.
-  Docs correct the pipeline-fork recipe: the internal `name:` must match
-  the filename stem. (#53)
-
-- **CodeRabbit review hardening (OxL findings round 2)** — `Collect` now
-  records a pending lifecycle event on the run when `skill.failed`
-  journaling fails and replays it on a later collect, keeping the journal
-  recoverable; `clean_text.py --in-place` reports `Path.resolve()`
-  failures (e.g. symlink loops) as status 2 instead of a traceback; the
-  watermarks service gains authenticated health checks
-  (`Authorization: Bearer $WATERMARKS_SERVER_API_KEY`), per-lease holds
-  under `tmp/watermarks-service.leases/<token>/` so workflows sharing a
-  parent no longer cancel each other, `run` leases owned by the helper
-  PID, atomic lease writes that fail `ensure` on error, conservative
-  owner checks that distinguish inaccessible procfs from confirmed-dead
-  owners (zombie detection, PID-reuse protection via start time, `ps`
-  fallback), and a lifecycle lock that fails safe on timeout — `flock(1)`
-  primary with a `python3` kernel-lock helper where it is absent (the
-  interim mkdir fallback was replaced; see round 5 above). `generate-core-skills.mjs`
-  emits the full invocation contract, packet-path operating rules, and
-  per-skill `## Evaluation` sections, and only bootstraps
-  `skill.yaml`/schemas/evals for new skills — regenerating no longer
-  clobbers curated content. Docs clarify `kind` semantics, pipeline
-  forking (copy the pipeline, point it at the forked skill, invoke with
-  `--pipeline`), and that changing an in-flight item's stage mapping can
-  repeat already-collected stages. (#53)
-
-- **CodeRabbit review hardening (OxL findings round 3)** —
-  `clean_text.py --in-place` now binds the read, backup, and rewrite to
-  one inode (open fd at resolve time), so a parent-directory swap
-  mid-run cannot redirect the overwrite onto an unbacked-up file — the
-  in-place write is no longer atomic, so a failed rewrite retains the
-  `.bak` as the recovery copy. The watermarks helper hardens further:
-  `BASHPID` falls back to `$$` for Bash 3.2 (macOS), lease owner
-  lifetimes are recorded TZ-independent (`TZ=UTC ps -o lstart`) with a
-  legacy-format comparator so pre-fix leases are not misreaped, live
-  pre-holds file leases migrate into the per-token dir as `hold-legacy-*`
-  instead of blocking `ensure`, `ensure` publishes `lease-hold=<name>` on
-  stderr for `WATERMARKS_HOLD`-targeted teardowns (a repeated teardown
-  releases nothing rather than eating a sibling's hold), hold selection
-  prefers the current owner incarnation over pid-only matches, stale
-  `.hold.tmp.*` publication files are reaped after a grace period, and
-  the lock fallback switched from a reclaimable mkdir lockdir to the
-  `python3` kernel-lock helper described in round 5 — kernel locks need
-  no reclaim protocol, so a waiter can never delete a successor's lock.
-  `docs/architecture.md` notes that forked pipelines need a unique
-  `name:` to avoid sharing progress state. (#53)
-
-- **CodeRabbit review hardening (OxL findings round 4)** — `Collect`
-  now serializes per work item on a kernel file lock, and pending-event
-  reconciliation is idempotent (it checks the journal for a matching
-  event type + `run_id` before replaying) and best-effort per run, so
-  one run's stuck marker cannot block a sibling's collection — failures
-  surface as `ReconcileWarnings` on stderr instead of aborting. Failure
-  outcomes now save the failed run *before* journaling `skill.failed`,
-  and a successful run whose outcome application fails is restored to
-  `pending` so the next collect retries it safely. `ox-agent unblock`
-  files a durable approval request on a human-gated blocked edge like
-  the other lifecycle commands instead of returning the bare gate
-  error. The watermarks helper kills a spawned server and drops
-  its hold when the ownership state write fails (never reporting
-  `STARTED` on an unrecorded server), and `run` no longer exports
-  `LEASE_OWNER_PID` into the payload environment — a payload child
-  cannot write holds owned by a pid that exits while they are in use.
-  Docs clarify that pipeline YAML step skills are independent of
-  `stage_skills`: customize a pipeline by forking its definition, not
-  by remapping stages. (#53)
+- **CodeRabbit review hardening (OxL findings, #53)** — `Collect`
+  serializes per work item on a kernel file lock, reloads the run
+  under that lock before acting, treats the journaled outcome as
+  authoritative (a drifted `output.json` is refused and the run
+  restored to `pending`), saves the failed run before journaling
+  `skill.failed`, replays pending lifecycle events idempotently and
+  best-effort per run (`ReconcileWarnings` on stderr rather than
+  aborting), checks both outcome event types on replay and before
+  validation-failure appends so a journaled `skill.completed` cannot
+  double a run as `skill.failed`, and dedupes run-scoped input
+  requests on question+options — a drifted question refuses.
+  `clean_text.py --in-place` binds read, backup, and rewrite to one
+  inode through an `O_RDWR | O_BINARY` descriptor (backup bytes read
+  through the same fd, `close()` errors treated as suspect,
+  hard-linked inputs refused), serializes the critical section on an
+  inode-bound `flock`/`msvcrt.locking`, falls back to `O_RDONLY` for
+  already-clean read-only files, caps the backup reread at
+  `MAX_INPUT_BYTES`, derives backup permissions from the bound
+  descriptor, retries `lock_inplace_fd` only on genuine contention
+  errnos, and reports `Path.resolve()` failures as status 2. The
+  watermarks helper gains authenticated health checks, per-token
+  lease-hold dirs (`WATERMARKS_RUN_TOKEN`, default `$PPID`) with
+  atomic writes and owner-incarnation-aware hold selection,
+  conservative owner liveness (zombie detection, PID-reuse protection
+  via start time, `ps` fallback, `TZ=UTC` timestamps with a legacy
+  comparator), `hold-legacy-*` migration for pre-hold leases,
+  `lease-hold=<name>` stderr publication for targeted teardowns, and
+  a lifecycle lock of `flock(1)` plus a `python3` kernel-lock helper
+  where absent — kernel locks need no reclaim protocol. It kills a
+  spawned server and drops its hold when the ownership write fails,
+  stops exporting `LEASE_OWNER_PID` into payload environments,
+  propagates hold-removal failures, and passes the owner's native
+  Windows PID to the watchdog. `generate-core-skills.mjs` emits the
+  full invocation contract and only bootstraps new skills; docs cover
+  `kind:` semantics, pipeline forking (unique `name:`, fork the
+  pipeline YAML rather than `stage_skills`, in-flight remaps can
+  repeat stages), and the `WATERMARKS_SERVER_API_KEY` and
+  `.ox-agent/pipelines/` corrections. (#53)
 
 - **Materialized assets lose executable file modes** — `embed.FS` drops
   mode bits, so `init`/`init --repair`/`skills update`/`skills install`
