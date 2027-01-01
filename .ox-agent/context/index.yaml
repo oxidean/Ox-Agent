@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2027-01-01T22:49:42Z"
+generated_at: "2027-01-01T23:13:16Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -29,13 +29,17 @@ files:
       sha256: 0b85ba15dbee9cf40ddeea3e56124b6276c29c682c30fb78538ce123999aa326
       bytes: 1754
       kind: decision
+    - path: context/decisions/ADR-0008-spec-lifecycle-front-matter.md
+      sha256: 85112e95c62b401cbb64c5ee180babed024c50f198114cf6b503dbf364c5b6d9
+      bytes: 2760
+      kind: decision
     - path: context/project.yaml
       sha256: fcd2d293e2b935b286e3bf107a5795a25cd2c9294582bb37b4c86c6460c1c03e
       bytes: 47
       kind: project
     - path: context/specs/README.md
-      sha256: 8ca0caa948d3d256dc6bafe38c45bd9bda8377ea27f703de2d5393cb05af4a1c
-      bytes: 2212
+      sha256: 7e06dfa28a26b61d38bca94d57a5c436db3fc2a6b753e22bc1e4fe77641567db
+      bytes: 3603
       kind: spec
     - path: context/specs/add-run-collect-validate-only-mode-and-point-ski.md
       sha256: 9cdc78a50c52c1d2bb8c7ed6b05b9e444a1c4012bb4cbcb3395a3a1bebb7377d
@@ -131,6 +135,17 @@ files:
       sha256: 4f69c1fc7b2b9489c40f869c3d50a473d54b280dd29371ed808bb9fa48d81dd0
       bytes: 3323
       kind: spec
+    - path: context/specs/spec-trail-lifecycle-supersede-or-archive-promot.md
+      sha256: bc4e6be254ee408aad43116fc17827bca37e5fb0da8c20936a7b310e8559966b
+      bytes: 7289
+      kind: spec
+      covers:
+        - internal/appctx/**
+        - internal/cli/spec.go
+        - internal/cli/cli_test.go
+        - docs/cli.md
+        - docs/site/cli.mdx
+        - .ox-agent/context/specs/README.md
     - path: context/standards/human-gates.md
       sha256: f205ff9794711dcd30de0485660aa369f0e614fa7bd6ee28aa09beddab0d6891
       bytes: 934

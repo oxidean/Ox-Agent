@@ -34,5 +34,31 @@ tree leaves evidence unavailable: warn mode reports that fact, and strict
 mode holds covered outcomes for a decision.
 
 `ox-agent context index` classifies files here as `spec`, and packet
-compilation hands them to skills under `context.specs`. Everything here is
-meant to be committed.
+compilation hands the active ones to skills under `context.specs`.
+Everything here is meant to be committed.
+
+## Lifecycle
+
+A spec's `status:` front matter is `active` (the default when absent),
+`superseded`, or `retired`. `superseded` requires `superseded_by:` naming
+the successor's `context/specs/<slug>.md` path; `superseded_by` on any
+other status is invalid. Manage transitions with `ox-agent spec
+supersede <spec> --by <spec>`, `spec retire <spec>`, and `spec
+activate <spec>` — each rewrites only the front-matter block, rebuilds
+the index, and journals `spec.lifecycle`. `ox-agent spec list` is the
+audit view: every spec's status, successor, covers count, and any
+front-matter issues.
+
+Superseded and retired specs stay committed — they are the record — but
+leave compiled packets and `covers:` enforcement, so the trail can grow
+without taxing every run. Invalid lifecycle front matter fails open:
+the spec is treated as active and the problem is reported, because a
+typo must never silently drop coverage. `supersede` and `retire` warn
+about `covers:` globs the transition drops — on supersede, globs the
+successor does not re-declare — so coverage cannot lapse quietly.
+
+Promotion copies the work item's `spec.md` verbatim, so re-promoting an
+item whose spec.md carries no lifecycle fields reactivates the spec —
+spec.md is the source of truth. To retire a spec durably, either edit
+its front matter here directly or update the source spec.md before
+re-promoting.
