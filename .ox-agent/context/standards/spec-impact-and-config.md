@@ -92,6 +92,25 @@ validation and BURNS the run (status failed, re-dispatch required).
 Before writing any output.json, check that skill's
 `schemas/output.schema.json` for the exact `eval` properties and
 finding object shape rather than copying a sibling skill's output.
+Since WI-0022 every pipeline SKILL.md also says this, and
+`ox-agent run validate <run-id>` pre-flights output.json against the
+schema without consuming the run — validate before collect.
+
+## Declare `spec_impact.consulted` for every spec whose `covers:` intersects
+
+Spec coverage fires findings for any spec of record whose `covers:`
+globs match your declared `artifacts` but which appears in NEITHER
+`spec_impact.consulted` NOR `spec_impact.drift` — "touched covered
+paths without consultation". The `covers:` globs are broad
+(`internal/harness/**`, `docs/**`), so most WIs intersect several
+promoted specs. For each intersecting spec, actually read it and
+declare it under `consulted` (change conforms) or `drift` (change
+contradicts/extends it). Omitting the field entirely — as WI-0022's
+first tdd collect did — parks the outcome behind a spec-drift
+decision (IN-0020) even when the change is perfectly compatible.
+This is the consulted-side twin of the artifacts rule above: the
+strict gate needs BOTH the touched-path union AND the consulted-spec
+set declared on every collect.
 
 ## Shipping collects need the human gate cleared FIRST
 

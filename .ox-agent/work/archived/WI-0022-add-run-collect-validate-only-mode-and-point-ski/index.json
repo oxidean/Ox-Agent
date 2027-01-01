@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "WI-0022",
+  "title": "add run collect validate-only mode and point skill contracts at output.schema",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2026-12-29T18:14:25Z",
+  "updated_at": "2027-01-01T00:34:30Z",
+  "git_baseline": "bf96f88095433fd19b8ccc158b949c80728e244f",
+  "spec_seen": {
+    "docs/architecture.md": "291b150b76e6602d1aa23c55f66e79584611b91b533bb09a0c50b2ca35a7fe00",
+    "docs/cli.md": "d5efe0a9b6412a422c3e9db5fa1a171b11b2baf4a262fd64e4ba258745330419",
+    "docs/site/architecture.mdx": "c5650941c706add7775e5d9f1fd4df524794afa12387a105bfc58b1f4ba73329",
+    "docs/site/cli.mdx": "de521b936cc25a80de2495fc0dda6628ba354b5dc75deaae38fe8317351f08da",
+    "internal/harness/run.go": "12f6ffd6517d20fdcd26ac7a499f18bfea8fad0de73df80d36376d86b3c09bcb",
+    "internal/harness/validate_test.go": "8f04ab96add442919191060d2cb3b50c1aff996f51bd306f83b2d84f4d381a2b"
+  }
+}
