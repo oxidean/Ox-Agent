@@ -1,0 +1,16 @@
+schema_version: 1
+request_id: IN-0023
+work_item_id: WI-0028
+run_id: run_1798842763423_c4bf67
+kind: decision
+question: 'spec drift in WI-0028: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md: repository change evidence unavailable: no clean work-item-start Git baseline was recorded; context/specs/consolidate-repochange-git-invocations.md: repository change evidence unavailable: no clean work-item-start Git baseline was recorded; context/specs/expose-spec-enforcement-outcomes-in-work-item-st.md: repository change evidence unavailable: no clean work-item-start Git baseline was recorded; context/specs/materialized-index-for-event-journal-reads.md: repository change evidence unavailable: no clean work-item-start Git baseline was recorded; context/specs/repository-change-coverage-evidence.md: repository change evidence unavailable: no clean work-item-start Git baseline was recorded; [finding-set:d8d1011065070b5d395577c8b3322ed0] resolve the spec of record before this outcome applies.'
+options:
+    - Update the spec(s) to match the change
+    - Accept the drift and proceed
+    - Rework the change to conform
+    - Consult the spec and re-run
+status: cancelled
+created_by: ox-agent
+answered_by: devin
+created_at: "2027-01-01T22:32:48Z"
+answered_at: "2027-01-01T22:33:20Z"
