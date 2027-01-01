@@ -224,3 +224,34 @@ func TestPendingRunsIgnoresNonRunDirs(t *testing.T) {
 		t.Fatalf("PendingRuns() = %v, want empty", pending)
 	}
 }
+
+// TestPendingRunsOrdersMixedPrecisionTimestamps verifies PendingRuns
+// orders by parsed creation time rather than raw string order: a
+// legacy second-precision CreatedAt and a nanosecond one inside the
+// same second must sort chronologically even though lexical string
+// order disagrees ("." < "Z"). Regression for same-second dispatch
+// ordering flakes (#53 follow-up).
+func TestPendingRunsOrdersMixedPrecisionTimestamps(t *testing.T) {
+	root, _ := initProject(t)
+	// Nano entry is chronologically LATER but lexically SMALLER, so a
+	// string sort would invert the two.
+	writeSweepRun(t, root, "run_1_aaaaaa", map[string]any{
+		"work_item_id": "WI-0001", "skill": "specify", "stage": "specification",
+		"status": "pending", "created_at": "2027-01-01T00:00:01.500000000Z",
+	})
+	writeSweepRun(t, root, "run_1_bbbbbb", map[string]any{
+		"work_item_id": "WI-0001", "skill": "adr", "stage": "specification",
+		"status": "pending", "created_at": "2027-01-01T00:00:01Z",
+	})
+	pending, err := PendingRuns(root)
+	if err != nil {
+		t.Fatalf("PendingRuns() error = %v", err)
+	}
+	if len(pending) != 2 {
+		t.Fatalf("PendingRuns() returned %d runs, want 2", len(pending))
+	}
+	if pending[0].RunID != "run_1_bbbbbb" || pending[1].RunID != "run_1_aaaaaa" {
+		t.Fatalf("PendingRuns() order = %s, %s; want run_1_bbbbbb, run_1_aaaaaa (chronological)",
+			pending[0].RunID, pending[1].RunID)
+	}
+}

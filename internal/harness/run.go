@@ -125,12 +125,24 @@ func PendingRuns(root string) ([]*Run, error) {
 		}
 	}
 	slices.SortFunc(out, func(a, b *Run) int {
-		if a.CreatedAt != b.CreatedAt {
-			return strings.Compare(a.CreatedAt, b.CreatedAt)
+		if c := compareCreatedAt(a.CreatedAt, b.CreatedAt); c != 0 {
+			return c
 		}
 		return strings.Compare(a.RunID, b.RunID)
 	})
 	return out, nil
+}
+
+// compareCreatedAt orders run timestamps chronologically. CreatedAt is
+// RFC3339 for legacy runs and RFC3339Nano for new ones; parsing handles
+// both precisions, falling back to lexical order for unparseable values.
+func compareCreatedAt(a, b string) int {
+	at, aerr := time.Parse(time.RFC3339Nano, a)
+	bt, berr := time.Parse(time.RFC3339Nano, b)
+	if aerr == nil && berr == nil {
+		return at.Compare(bt)
+	}
+	return strings.Compare(a, b)
 }
 
 // PendingRunsForItem lists pending runs belonging to one work item.
@@ -236,7 +248,7 @@ func Dispatch(ctx context.Context, root string, item *state.WorkItem, req Dispat
 		PacketPath:    rel + "/packet.json",
 		Pipeline:      req.Pipeline,
 		StepID:        req.StepID,
-		CreatedAt:     time.Now().UTC().Format(time.RFC3339),
+		CreatedAt:     time.Now().UTC().Format(time.RFC3339Nano),
 		Dir:           runDir,
 	}
 	if err := run.save(root); err != nil {
@@ -841,8 +853,8 @@ func laterRun(run, current *Run) bool {
 	if current == nil {
 		return true
 	}
-	if run.CreatedAt != current.CreatedAt {
-		return run.CreatedAt > current.CreatedAt
+	if c := compareCreatedAt(run.CreatedAt, current.CreatedAt); c != 0 {
+		return c > 0
 	}
 	return run.RunID > current.RunID
 }

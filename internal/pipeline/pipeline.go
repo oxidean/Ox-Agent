@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/oxidean/Ox-Agent/internal/state"
 	"gopkg.in/yaml.v3"
@@ -108,7 +109,7 @@ func Progress(root string, pipe *Pipeline, item *state.WorkItem) ([]StepStatus, 
 			continue
 		}
 		cur, ok := latest[run.StepID]
-		if !ok || run.CreatedAt > cur.CreatedAt || (run.CreatedAt == cur.CreatedAt && run.RunID > cur.RunID) {
+		if !ok || laterRunRecord(run, &cur) {
 			latest[run.StepID] = *run
 		}
 	}
@@ -157,6 +158,22 @@ func loadRun(dir string) (*runRecord, error) {
 		return nil, fmt.Errorf("parsing %s: %w", dir, err)
 	}
 	return &run, nil
+}
+
+// laterRunRecord reports whether run is more recent than current,
+// ordering by parsed creation time (legacy RFC3339 and RFC3339Nano
+// entries interleave chronologically) with the run ID as tie-break.
+func laterRunRecord(run, current *runRecord) bool {
+	at, aerr := time.Parse(time.RFC3339Nano, run.CreatedAt)
+	bt, berr := time.Parse(time.RFC3339Nano, current.CreatedAt)
+	if aerr == nil && berr == nil {
+		if c := at.Compare(bt); c != 0 {
+			return c > 0
+		}
+	} else if run.CreatedAt != current.CreatedAt {
+		return run.CreatedAt > current.CreatedAt
+	}
+	return run.RunID > current.RunID
 }
 
 // runRecord is the subset of run.json the executor reads.
