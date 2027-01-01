@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "WI-0024",
+  "title": "eval pass: emit packets and score recorded outputs across all skills",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2027-01-01T07:13:59Z",
+  "updated_at": "2027-01-01T07:15:25Z",
+  "git_baseline": "edb429eaf3065e865d4852b6dbd7be15d2fb09c9"
+}
