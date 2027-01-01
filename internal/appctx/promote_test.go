@@ -456,3 +456,82 @@ func TestPromoteStillRefusesForeignContent(t *testing.T) {
 		t.Fatal("Promote() accepted foreign content")
 	}
 }
+
+// TestSpecHeadReadsFrontMatterWindow verifies the bounded head read:
+// a normal spec resolves from the window, and a spec whose front
+// matter exceeds the window still resolves via the full-read fallback.
+func TestSpecHeadReadsFrontMatterWindow(t *testing.T) {
+	root := initProject(t)
+	specsDir := filepath.Join(root, ".ox-agent", "context", "specs")
+
+	// Normal spec: covers inside the head window.
+	normal := "---\ncovers:\n  - internal/appctx/**\n---\n# spec\n"
+	if err := os.WriteFile(filepath.Join(specsDir, "normal.md"), []byte(normal), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Oversized front matter: >8KB of YAML padding before the closing
+	// fence pushes covers past the window — the fallback must read on.
+	padding := strings.Repeat("# pad\n", 1200) // ~8.4KB inside the block
+	big := "---\n" + padding + "covers:\n  - internal/cli/**\n---\n# big spec\n"
+	if err := os.WriteFile(filepath.Join(specsDir, "big.md"), []byte(big), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	specs, issues, err := CoveredSpecs(root)
+	if err != nil {
+		t.Fatalf("CoveredSpecs() error = %v", err)
+	}
+	if len(issues) != 0 {
+		t.Fatalf("CoveredSpecs() issues = %v", issues)
+	}
+	got := map[string][]string{}
+	for _, s := range specs {
+		got[s.Path] = s.Covers
+	}
+	if len(got["context/specs/normal.md"]) != 1 || got["context/specs/normal.md"][0] != "internal/appctx/**" {
+		t.Fatalf("normal spec covers = %v", got["context/specs/normal.md"])
+	}
+	if len(got["context/specs/big.md"]) != 1 || got["context/specs/big.md"][0] != "internal/cli/**" {
+		t.Fatalf("big spec covers = %v", got["context/specs/big.md"])
+	}
+}
+
+// TestSpecFileBytesBoundsRead verifies specFileBytes returns only the
+// head window for a spec whose front matter closes early, and the full
+// file when the closing fence sits beyond the window.
+func TestSpecFileBytesBoundsRead(t *testing.T) {
+	dir := t.TempDir()
+
+	// Front matter closes in the first bytes; the rest is a large body.
+	body := strings.Repeat("body line\n", 2000) // ~20KB
+	small := "---\ncovers:\n  - a/**\n---\n" + body
+	p1 := filepath.Join(dir, "small.md")
+	if err := os.WriteFile(p1, []byte(small), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := specFileBytes(p1)
+	if err != nil {
+		t.Fatalf("specFileBytes() error = %v", err)
+	}
+	if len(got) > specFrontMatterWindow {
+		t.Fatalf("specFileBytes() returned %d bytes, want <= %d", len(got), specFrontMatterWindow)
+	}
+	if string(got) != small[:len(got)] {
+		t.Fatal("specFileBytes() head is not a file prefix")
+	}
+
+	// Closing fence beyond the window: full read required.
+	pad := strings.Repeat("# pad\n", 1200)
+	big := "---\n" + pad + "covers:\n  - b/**\n---\nbody\n"
+	p2 := filepath.Join(dir, "big.md")
+	if err := os.WriteFile(p2, []byte(big), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err = specFileBytes(p2)
+	if err != nil {
+		t.Fatalf("specFileBytes() error = %v", err)
+	}
+	if len(got) != len(big) {
+		t.Fatalf("specFileBytes() returned %d bytes, want full %d", len(got), len(big))
+	}
+}
