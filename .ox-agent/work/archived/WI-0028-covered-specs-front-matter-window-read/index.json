@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "WI-0028",
+  "title": "covered specs front-matter window read",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2027-01-01T22:32:35Z",
+  "updated_at": "2027-01-01T22:42:54Z",
+  "git_baseline": "00cf645e490f9274f5a782b3a61fc69fad8c5466",
+  "spec_seen": {
+    "internal/appctx/index.go": "85c37d7f0b2ee2f234f2ced43e615f166d821adbd8d96920dcb5f99c8ce4046c",
+    "internal/appctx/promote_test.go": "fcd55a7f2d469e832ddd7f0bd9e81d207e5ba40263c3f9b5da0c4600fb7df675"
+  }
+}

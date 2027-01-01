@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2027-01-01T22:22:25Z"
+generated_at: "2027-01-01T22:42:46Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -70,6 +70,10 @@ files:
       kind: spec
       covers:
         - internal/repochange/**
+    - path: context/specs/covered-specs-front-matter-window-read.md
+      sha256: ad35a97b728ac612542282880ed98e211cb4b1e09077387081ba6b971447edb0
+      bytes: 992
+      kind: spec
     - path: context/specs/eval-pass-emit-packets-and-score-recorded-output.md
       sha256: 44ddf9b76001ba8c52ca563fe06ed7bf3bca5f3651a5b6f256ddde4e4636c38c
       bytes: 520
