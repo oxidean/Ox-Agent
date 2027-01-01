@@ -5,7 +5,9 @@ package appctx
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -255,7 +257,7 @@ func CoveredSpecs(root string) (specs []IndexEntry, issues []string, err error) 
 		if strings.Contains("/"+rel, "/.") {
 			return nil
 		}
-		data, err := os.ReadFile(path)
+		data, err := specFileBytes(path)
 		if err != nil {
 			return fmt.Errorf("reading spec %s: %w", rel, err)
 		}
@@ -269,6 +271,39 @@ func CoveredSpecs(root string) (specs []IndexEntry, issues []string, err error) 
 		return nil
 	})
 	return specs, issues, err
+}
+
+// specFrontMatterWindow bounds how much of a spec file CoveredSpecs
+// reads when the front-matter fence closes inside the head window.
+const specFrontMatterWindow = 8 * 1024
+
+// specFileBytes returns the bytes CoveredSpecs parses: the head window
+// when it contains a newline-terminated closing fence, the whole file
+// when it fits in the window, or a full read when the fence does not
+// close inside the window (pathological large front matter). The
+// newline-termination requirement keeps a fence candidate truncated at
+// the window boundary from reading as a real close.
+func specFileBytes(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	head := make([]byte, specFrontMatterWindow)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	head = head[:n]
+	if n < specFrontMatterWindow {
+		return head, nil
+	}
+	s := string(head)
+	if strings.Contains(s, "\n---\n") || strings.Contains(s, "\n---\r\n") ||
+		strings.Contains(s, "\n...\n") || strings.Contains(s, "\n...\r\n") {
+		return head, nil
+	}
+	return os.ReadFile(path)
 }
 
 // Entries returns the index entries of one kind; loading the index fresh
