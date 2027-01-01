@@ -136,8 +136,10 @@ func slugify(title string) string {
 	return slug
 }
 
-// nextWorkItemNumber returns the lowest unallocated work-item number across
-// the active and archived buckets.
+// nextWorkItemNumber returns one past the highest work-item number
+// across the active and archived buckets — it scans only the working
+// tree, so WIs living solely on unmerged state branches are invisible
+// (see context/standards/wi-id-allocation.md).
 func nextWorkItemNumber(workRoot string) (int, error) {
 	highest := 0
 	for _, bucket := range []string{"active", "archived"} {
