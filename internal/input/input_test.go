@@ -602,3 +602,41 @@ action:
 		t.Fatalf("input.scoped events = %d, want exactly 1 — the retry must not re-journal", n)
 	}
 }
+
+// TestWaitWakesOnRespond verifies Wait returns promptly when the
+// request is answered mid-wait instead of sleeping out the poll gap.
+// The one-hour poll interval makes the fallback tick irrelevant, so
+// only an fs event can wake the waiter.
+func TestWaitWakesOnRespond(t *testing.T) {
+	root := setup(t)
+	req, err := Create(root, Request{Kind: KindClarification, Question: "q"})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	done := make(chan *Request, 1)
+	errCh := make(chan error, 1)
+	go func() {
+		r, err := Wait(context.Background(), root, req.RequestID, WaitOptions{
+			Interval: time.Hour, MaxInterval: time.Hour, Timeout: 30 * time.Second,
+		})
+		if err != nil {
+			errCh <- err
+			return
+		}
+		done <- r
+	}()
+	time.Sleep(50 * time.Millisecond)
+	if _, err := Respond(root, req.RequestID, "jesse", "answer"); err != nil {
+		t.Fatalf("Respond() error = %v", err)
+	}
+	select {
+	case r := <-done:
+		if r.Status != StatusAnswered {
+			t.Fatalf("Wait() status = %s, want answered", r.Status)
+		}
+	case err := <-errCh:
+		t.Fatalf("Wait() error = %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("Wait() did not wake on respond within 5s")
+	}
+}
