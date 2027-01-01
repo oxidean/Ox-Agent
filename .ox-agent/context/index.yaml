@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2027-01-01T21:41:37Z"
+generated_at: "2027-01-01T22:04:03Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -84,6 +84,10 @@ files:
         - internal/cli/cli_test.go
         - docs/cli.md
         - docs/site/cli.mdx
+    - path: context/specs/fix-pending-runs-ordering-for-same-second-dispat.md
+      sha256: 68269ef23cff2cd84a75e72506d4b2bf0e912f7ad0231d4dfb2aa61e1732f701
+      bytes: 939
+      kind: spec
     - path: context/specs/harden-pending-run-lifecycle-across-dispatch-arc.md
       sha256: bb020695766c3b9406b2927451b22a4353b7f7fe2ded9d4ef8edbe11c96ed3c1
       bytes: 4271
