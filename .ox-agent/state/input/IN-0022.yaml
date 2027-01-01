@@ -1,0 +1,17 @@
+schema_version: 1
+request_id: IN-0022
+work_item_id: WI-0026
+run_id: run_1798840344129_4ff15b
+kind: decision
+question: 'spec drift in WI-0026: context/specs/cap-packet-prior-outputs-and-add-runtime-runs-re.md touched covered paths [internal/harness/pending_lifecycle_test.go] without consultation; context/specs/repository-change-coverage-evidence.md touched covered paths [internal/harness/pending_lifecycle_test.go] without consultation; [finding-set:adf4f35a7f65893d2f3a824348855972] resolve the spec of record before this outcome applies.'
+options:
+    - Update the spec(s) to match the change
+    - Accept the drift and proceed
+    - Rework the change to conform
+    - Consult the spec and re-run
+status: answered
+answer: Consult the spec and re-run
+created_by: ox-agent
+answered_by: devin
+created_at: "2027-01-01T21:52:45Z"
+answered_at: "2027-01-01T21:53:05Z"

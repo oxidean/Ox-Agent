@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "WI-0026",
+  "title": "fix pending runs ordering for same-second dispatches",
+  "state": "archived",
+  "profile": "normal",
+  "current_stage": "retrospective",
+  "created_at": "2027-01-01T21:51:53Z",
+  "updated_at": "2027-01-01T22:04:14Z",
+  "git_baseline": "7a8cf5971880b2e6d05bdd7828702c11e6ca82f7",
+  "spec_seen": {
+    "internal/harness/pending_lifecycle_test.go": "49298477b5f8eb31a07c9d9dd0c651131b792017896d376fa04cdbec05f16cf9",
+    "internal/harness/run.go": "c1343284151fad0f224efcf381eac3f10959d9e8b60106a3533522b4c10f57bc",
+    "internal/pipeline/pipeline.go": "694e695a2fcbc364f6729c2a58e9bd14f8a2421b92ef4620cc9228049debeb55"
+  }
+}
