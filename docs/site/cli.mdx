@@ -22,6 +22,8 @@ ox-agent doctor [--fix]                   Validate the local Ox-Agent setup
 ox-agent start <title>                    Create a work item
 ox-agent status [work-item]               List or inspect work items
 ox-agent spec status [work-item]           Show spec checks, findings, decisions
+ox-agent spec supersede|retire|activate|list
+                                          Spec-trail lifecycle management
 ox-agent transition <wi> <state>          Move along a legal lifecycle edge
 ox-agent advance <wi>                     Advance to the next profile stage
 ox-agent archive|unblock <wi>             Terminal archive / clear a blocker
@@ -49,7 +51,11 @@ ox-agent uninstall --yes                  Remove the binary
 `spec status` reads the journal to show the latest check, still-open findings,
 and pending strict spec-decision IDs. Without a work-item argument it shows
 active items with spec activity. It does not rerun coverage checks or mutate
-project state. At collection, coverage compares actual repository changes since
+project state. `spec supersede|retire|activate` manage the spec-trail
+lifecycle — a spec's `status:` front matter (`active`, `superseded` with a
+`superseded_by:` successor, or `retired`) decides whether it still reaches
+compiled packets and `covers:` enforcement; `spec list` is the audit view.
+Transitions journal `spec.lifecycle` events; retired specs stay committed. At collection, coverage compares actual repository changes since
 a clean work-item-start Git baseline. Missing evidence is reported and never
 replaced with an artifact-only pass. Commit project changes, including
 Ox-Agent's event journal, before starting a work item to obtain a baseline.

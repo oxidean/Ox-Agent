@@ -320,3 +320,104 @@ func TestSpecStatusReturnsMalformedJournalError(t *testing.T) {
 		t.Fatalf("spec status error = %v, want malformed journal error", err)
 	}
 }
+
+// writeCLISpec drops a spec file under context/specs for lifecycle tests.
+func writeCLISpec(t *testing.T, root, name, content string) {
+	t.Helper()
+	path := filepath.Join(root, ".ox-agent", "context", "specs", name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSpecLifecycleCommands(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	if _, err := runCLI(t, "init"); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	writeCLISpec(t, root, "old.md", "---\ncovers:\n  - a/**\n---\n# old\n")
+	writeCLISpec(t, root, "new.md", "---\ncovers:\n  - a/**\n  - b/**\n---\n# new\n")
+
+	out, err := runCLI(t, "spec", "supersede", "old", "--by", "new")
+	if err != nil {
+		t.Fatalf("spec supersede: %v", err)
+	}
+	if !strings.Contains(out, "context/specs/old.md") || !strings.Contains(out, "superseded by context/specs/new.md") {
+		t.Fatalf("supersede output = %q", out)
+	}
+	data, err := os.ReadFile(filepath.Join(root, ".ox-agent", "context", "specs", "old.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "status: superseded") || !strings.Contains(string(data), "superseded_by: context/specs/new.md") {
+		t.Fatalf("superseded front matter = %q", data)
+	}
+
+	out, err = runCLI(t, "spec", "list")
+	if err != nil {
+		t.Fatalf("spec list: %v", err)
+	}
+	if !strings.Contains(out, "context/specs/old.md") || !strings.Contains(out, "superseded") {
+		t.Fatalf("spec list missing lifecycle = %q", out)
+	}
+
+	out, err = runCLI(t, "spec", "activate", "old.md")
+	if err != nil {
+		t.Fatalf("spec activate: %v", err)
+	}
+	if !strings.Contains(out, "→ active") {
+		t.Fatalf("activate output = %q", out)
+	}
+	data, _ = os.ReadFile(filepath.Join(root, ".ox-agent", "context", "specs", "old.md"))
+	if strings.Contains(string(data), "superseded_by") {
+		t.Fatalf("activate kept superseded_by = %q", data)
+	}
+
+	out, err = runCLI(t, "spec", "retire", "context/specs/old.md")
+	if err != nil {
+		t.Fatalf("spec retire: %v", err)
+	}
+	if !strings.Contains(out, "→ retired") {
+		t.Fatalf("retire output = %q", out)
+	}
+}
+
+func TestSpecLifecycleCommandErrors(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	if _, err := runCLI(t, "init"); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	writeCLISpec(t, root, "a.md", "# a\n")
+	writeCLISpec(t, root, "b.md", "# b\n")
+
+	if _, err := runCLI(t, "spec", "supersede", "a", "--by", "a"); err == nil {
+		t.Fatal("self-supersede succeeded")
+	}
+	if _, err := runCLI(t, "spec", "supersede", "a"); err == nil {
+		t.Fatal("supersede without --by succeeded")
+	}
+	if _, err := runCLI(t, "spec", "supersede", "a", "--by", "missing"); err == nil {
+		t.Fatal("supersede with missing successor succeeded")
+	}
+	if _, err := runCLI(t, "spec", "retire", "nope"); err == nil {
+		t.Fatal("retire of missing spec succeeded")
+	}
+	if _, err := runCLI(t, "spec", "retire", "../outside"); err == nil {
+		t.Fatal("retire traversal succeeded")
+	}
+	// Supersede warns about covers the successor does not re-declare.
+	writeCLISpec(t, root, "covered.md", "---\ncovers:\n  - gone/**\n---\n# c\n")
+	out, err := runCLI(t, "spec", "supersede", "covered", "--by", "b")
+	if err != nil {
+		t.Fatalf("supersede covered: %v", err)
+	}
+	// runCLI merges stderr into the same buffer, so the warning is visible.
+	if !strings.Contains(out, "gone/**") {
+		t.Fatalf("uncovered-covers warning missing: %q", out)
+	}
+}

@@ -3,9 +3,14 @@ package cli
 import (
 	"fmt"
 	"io"
+	"os"
+	"path"
+	"path/filepath"
 	"sort"
 	"strings"
+	"text/tabwriter"
 
+	"github.com/oxidean/Ox-Agent/internal/appctx"
 	"github.com/oxidean/Ox-Agent/internal/project"
 	"github.com/oxidean/Ox-Agent/internal/state"
 	"github.com/spf13/cobra"
@@ -33,11 +38,159 @@ type specStatusReport struct {
 func newSpecCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "spec",
-		Short:   "Inspect spec enforcement",
+		Short:   "Inspect spec enforcement and lifecycle",
 		GroupID: "project",
 	}
 	cmd.AddCommand(newSpecStatusCmd())
+	cmd.AddCommand(newSpecSupersedeCmd())
+	cmd.AddCommand(newSpecRetireCmd())
+	cmd.AddCommand(newSpecActivateCmd())
+	cmd.AddCommand(newSpecListCmd())
 	return cmd
+}
+
+// resolveSpecArg canonicalizes a spec argument — context/specs/<s>.md,
+// .ox-agent/context/specs/<s>.md, <s>, or <s>.md — to the
+// context/specs/<s>.md rel path and verifies the file exists.
+func resolveSpecArg(root, arg string) (string, error) {
+	rel := strings.TrimSpace(arg)
+	rel = strings.ReplaceAll(rel, "\\", "/")
+	rel = strings.TrimPrefix(rel, "./")
+	rel = strings.TrimPrefix(rel, ".ox-agent/")
+	if !strings.HasPrefix(rel, "context/specs/") {
+		if strings.Contains(rel, "/") {
+			return "", fmt.Errorf("spec %q must be a context/specs path or bare slug", arg)
+		}
+		rel = "context/specs/" + rel
+		if !strings.HasSuffix(rel, ".md") {
+			rel += ".md"
+		}
+	}
+	rel = path.Clean(rel)
+	if !strings.HasPrefix(rel, "context/specs/") {
+		return "", fmt.Errorf("spec %q is not a context/specs path", arg)
+	}
+	info, err := os.Stat(filepath.Join(root, ".ox-agent", filepath.FromSlash(rel)))
+	if err != nil || info.IsDir() {
+		return "", fmt.Errorf("spec %q not found under context/specs", arg)
+	}
+	return rel, nil
+}
+
+// runSpecTransition resolves the spec argument, applies the lifecycle
+// change, prints uncovered-covers warnings, and reports the result.
+func runSpecTransition(cmd *cobra.Command, args []string, status, supersededBy string) error {
+	root, err := project.Find(".")
+	if err != nil {
+		return err
+	}
+	rel, err := resolveSpecArg(root, args[0])
+	if err != nil {
+		return err
+	}
+	if supersededBy != "" {
+		supersededBy, err = resolveSpecArg(root, supersededBy)
+		if err != nil {
+			return err
+		}
+		if supersededBy == rel {
+			return fmt.Errorf("spec %q cannot supersede itself", rel)
+		}
+	}
+	from, uncovered, err := appctx.SetSpecLifecycle(root, rel, status, supersededBy)
+	if err != nil {
+		return err
+	}
+	out := cmd.OutOrStdout()
+	for _, glob := range uncovered {
+		if status == "superseded" {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s drops coverage for %s — the successor does not re-declare it\n", rel, glob)
+		} else {
+			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s drops coverage for %s — no successor re-declares it\n", rel, glob)
+		}
+	}
+	if supersededBy != "" {
+		_, err = fmt.Fprintf(out, "%s: %s → superseded by %s\n", rel, from, supersededBy)
+	} else {
+		_, err = fmt.Fprintf(out, "%s: %s → %s\n", rel, from, status)
+	}
+	return err
+}
+
+func newSpecSupersedeCmd() *cobra.Command {
+	var by string
+	cmd := &cobra.Command{
+		Use:   "supersede <spec> --by <spec>",
+		Short: "Mark a spec superseded by another spec",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runSpecTransition(cmd, args, "superseded", by)
+		},
+	}
+	cmd.Flags().StringVar(&by, "by", "", "successor spec (slug or context/specs path)")
+	_ = cmd.MarkFlagRequired("by")
+	return cmd
+}
+
+func newSpecRetireCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "retire <spec>",
+		Short: "Retire a spec with no successor",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runSpecTransition(cmd, args, "retired", "")
+		},
+	}
+}
+
+func newSpecActivateCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "activate <spec>",
+		Short: "Reactivate a superseded or retired spec",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runSpecTransition(cmd, args, "active", "")
+		},
+	}
+}
+
+func newSpecListCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "list",
+		Short: "List spec-trail lifecycle status",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			root, err := project.Find(".")
+			if err != nil {
+				return err
+			}
+			entries, issues, err := appctx.SpecEntries(root)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+			fmt.Fprintln(w, "SPEC\tSTATUS\tCOVERS\tSUPERSEDED_BY")
+			for _, e := range entries {
+				status := e.Status
+				if e.LifecycleInvalid {
+					status = "invalid"
+				}
+				by := e.SupersededBy
+				if by == "" {
+					by = "-"
+				}
+				fmt.Fprintf(w, "%s\t%s\t%d\t%s\n", e.Path, status, len(e.Covers), by)
+			}
+			if err := w.Flush(); err != nil {
+				return err
+			}
+			for _, issue := range issues {
+				fmt.Fprintf(out, "issue: %s\n", issue)
+			}
+			return nil
+		},
+	}
 }
 
 func newSpecStatusCmd() *cobra.Command {
