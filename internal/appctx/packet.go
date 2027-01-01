@@ -138,7 +138,6 @@ func Compile(root string, item *state.WorkItem, skill, stage string, budget int,
 	}{
 		{"standard", &packet.Context.Standards},
 		{"decision", &packet.Context.Decisions},
-		{"spec", &packet.Context.Specs},
 		{"other", &packet.Context.References},
 	} {
 		entries, err := Entries(root, kind.kind)
@@ -147,6 +146,22 @@ func Compile(root string, item *state.WorkItem, skill, stage string, budget int,
 		}
 		for _, entry := range entries {
 			*kind.out = append(*kind.out, entry.Path)
+		}
+	}
+	// Specs list fresh rather than from the index: lifecycle status lives
+	// in front matter and index.yaml only refreshes on `context index`,
+	// so an index-driven list could hand a superseded spec to the packet.
+	// Active specs only — retired records stay on disk for audit.
+	specEntries, specIssues, err := SpecEntries(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, issue := range specIssues {
+		fmt.Fprintf(os.Stderr, "warning: %s\n", issue)
+	}
+	for _, entry := range specEntries {
+		if entry.Status == specStatusActive {
+			packet.Context.Specs = append(packet.Context.Specs, entry.Path)
 		}
 	}
 	priors, err := collectedRuns(root, item.ID)

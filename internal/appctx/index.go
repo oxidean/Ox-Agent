@@ -30,6 +30,19 @@ type IndexEntry struct {
 	// intersects a run's declared artifacts against them to detect
 	// spec-governed changes that never consulted the spec.
 	Covers []string `yaml:"covers,omitempty" json:"covers,omitempty"`
+	// Status and SupersededBy carry a spec's lifecycle, parsed fresh by
+	// SpecEntries — Build never populates them, so index.yaml stays
+	// lifecycle-free and Entries remains the index view.
+	Status       string `yaml:"status,omitempty" json:"status,omitempty"`
+	SupersededBy string `yaml:"superseded_by,omitempty" json:"superseded_by,omitempty"`
+	// LifecycleInvalid marks a spec whose lifecycle front matter failed
+	// validation — SpecEntries only, never serialized into index.yaml.
+	LifecycleInvalid bool `yaml:"-" json:"-"`
+	// CoversInvalid marks a spec whose covers front matter failed
+	// validation — SpecEntries only. Invalid covers mean coverage is
+	// off for the file until fixed, matching the original CoveredSpecs
+	// switch order.
+	CoversInvalid bool `yaml:"-" json:"-"`
 }
 
 // Index mirrors context/index.yaml: the catalog of loadable project context.
@@ -233,14 +246,15 @@ func Rebuild(root string) (added, changed, removed int, err error) {
 	return added, changed, removed, err
 }
 
-// CoveredSpecs walks context/specs and returns each file's `covers:`
-// globs parsed fresh from front matter, plus one diagnostic line per
-// file that declares a covers key but produces no globs. Collection
-// uses this instead of the stored index: the index only refreshes on
-// `context index`, so index-driven coverage could miss a glob added (or
-// retain one removed) since the last build. Entries without covers are
-// skipped.
-func CoveredSpecs(root string) (specs []IndexEntry, issues []string, err error) {
+// SpecEntries walks context/specs fresh — the same file set
+// CoveredSpecs sees — parsing each file's front matter once for covers
+// and lifecycle. Status is the declared lifecycle ("active" when absent
+// or invalid — fail-open so a typo never silently drops coverage) and
+// LifecycleInvalid marks the invalid case for audit surfaces. issues
+// carries coversInvalid and lifecycleIssue diagnostics per file.
+// Callers filter on Status; the context index is never consulted
+// because it only refreshes on `context index`.
+func SpecEntries(root string) (specs []IndexEntry, issues []string, err error) {
 	specsDir := filepath.Join(root, ".ox-agent", "context", "specs")
 	err = filepath.Walk(specsDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -261,16 +275,47 @@ func CoveredSpecs(root string) (specs []IndexEntry, issues []string, err error) 
 		if err != nil {
 			return fmt.Errorf("reading spec %s: %w", rel, err)
 		}
-		covers := parseCovers(data)
-		switch {
-		case coversInvalid(data):
-			issues = append(issues, fmt.Sprintf("%s has invalid covers front matter — coverage for it is off until it is fixed", rel))
-		case len(covers) > 0:
-			specs = append(specs, IndexEntry{Path: rel, Kind: "spec", Covers: covers})
+		entry := IndexEntry{
+			Path:   rel,
+			Kind:   "spec",
+			Covers: parseCovers(data),
+			Status: specStatusActive,
 		}
+		if status, supersededBy, issue := specLifecycle(data); issue != "" {
+			entry.LifecycleInvalid = true
+			issues = append(issues, fmt.Sprintf("%s has invalid lifecycle front matter (%s) — treated as active until fixed", rel, issue))
+		} else {
+			entry.Status = status
+			entry.SupersededBy = supersededBy
+		}
+		if coversInvalid(data) {
+			entry.CoversInvalid = true
+			issues = append(issues, fmt.Sprintf("%s has invalid covers front matter — coverage for it is off until it is fixed", rel))
+		}
+		specs = append(specs, entry)
 		return nil
 	})
 	return specs, issues, err
+}
+
+// CoveredSpecs returns the active specs' `covers:` globs plus one
+// diagnostic line per file that declares a covers key but produces no
+// globs, or lifecycle front matter that fails validation. Collection
+// uses this instead of the stored index: the index only refreshes on
+// `context index`, so index-driven coverage could miss a glob added (or
+// retain one removed) since the last build. Superseded and retired specs
+// no longer govern coverage; specs without covers are skipped.
+func CoveredSpecs(root string) (specs []IndexEntry, issues []string, err error) {
+	all, issues, err := SpecEntries(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, entry := range all {
+		if entry.Status == specStatusActive && len(entry.Covers) > 0 && !entry.CoversInvalid {
+			specs = append(specs, entry)
+		}
+	}
+	return specs, issues, nil
 }
 
 // specFrontMatterWindow bounds how much of a spec file CoveredSpecs

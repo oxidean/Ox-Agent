@@ -63,6 +63,25 @@ IDs. With no work-item argument, show active items with spec activity. The
 command replays the event journal; it does not rerun coverage checks or mutate
 state. A clean check clears findings only for specs it lists as consulted.
 
+### `ox-agent spec supersede <spec> --by <spec>` / `retire <spec>` / `activate <spec>` / `list`
+
+Manage the spec-trail lifecycle. A spec's `status:` front matter is
+`active` (default), `superseded` (requires `superseded_by:` naming the
+successor's `context/specs/<slug>.md` path), or `retired` (no successor).
+Superseded and retired specs stay committed under `context/specs/` but
+leave compiled packets and `covers:` enforcement; invalid lifecycle
+front matter fails open — the spec is treated as active and reported.
+Each transition rewrites only the front-matter block, rebuilds the
+context index, and journals `spec.lifecycle`. `supersede` and `retire`
+warn about `covers:` globs the transition drops from enforcement (on
+supersede, globs the successor does not re-declare). `activate` is the
+clean undo; re-promoting a work item whose `spec.md` carries no
+lifecycle fields also reactivates the spec, since promotion copies
+`spec.md` verbatim. `<spec>` accepts a bare slug, `<slug>.md`, or a
+`context/specs/…` path. `spec list` prints every spec's status,
+`superseded_by`, covers count, and any front-matter issues — the audit
+view `spec status` (enforcement outcomes) does not provide.
+
 ### `ox-agent transition <work-item> <state>`
 
 Move a work item along a legal lifecycle edge. Illegal transitions are

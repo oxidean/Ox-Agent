@@ -487,12 +487,15 @@ func TestCollectStrictRejectsInvalidCoverage(t *testing.T) {
 func TestCollectStrictRejectsMissingSpecDirectory(t *testing.T) {
 	root, item := initProject(t)
 	setEnforcement(t, root, "strict")
-	if err := os.RemoveAll(filepath.Join(root, ".ox-agent", "context", "specs")); err != nil {
-		t.Fatalf("remove specs directory: %v", err)
-	}
 	output := validOutput("specify")
 	output["artifacts"] = []any{"internal/cli/context.go"}
 	run := dispatchSpecRun(t, root, item, output)
+	// Packet compile lists specs fresh, so a missing specs directory
+	// fails dispatch — remove it after dispatch to exercise the
+	// collect-time unreadable-coverage gate this test exists for.
+	if err := os.RemoveAll(filepath.Join(root, ".ox-agent", "context", "specs")); err != nil {
+		t.Fatalf("remove specs directory: %v", err)
+	}
 	collected, _, err := Collect(root, run.RunID)
 	if err == nil || !strings.Contains(err.Error(), "spec coverage unreadable") {
 		t.Fatalf("Collect() error = %v, want strict missing-coverage error", err)
