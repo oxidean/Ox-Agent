@@ -1,5 +1,5 @@
 schema_version: 1
-generated_at: "2027-01-01T00:34:28Z"
+generated_at: "2027-01-01T00:51:21Z"
 files:
     - path: context/decisions/ADR-0001-optimization-program.md
       sha256: 66b9c7fad5b3748ab05bd5a79be0d849e1d03df9cad1875728bf0ce830fef38d
@@ -24,6 +24,10 @@ files:
     - path: context/decisions/ADR-0006-run-output-preflight-validation.md
       sha256: 33ab59faf650ac24570a278bd2c716a0cb43892cf2a8fb3aa930bfa07c88d717
       bytes: 3249
+      kind: decision
+    - path: context/decisions/ADR-0007-skill-contracts-carry-conventions.md
+      sha256: 0b85ba15dbee9cf40ddeea3e56124b6276c29c682c30fb78538ce123999aa326
+      bytes: 1754
       kind: decision
     - path: context/project.yaml
       sha256: fcd2d293e2b935b286e3bf107a5795a25cd2c9294582bb37b4c86c6460c1c03e
@@ -99,6 +103,10 @@ files:
         - docs/site/architecture.mdx
         - docs/site/cli.mdx
         - .ox-agent/context/specs/README.md
+    - path: context/specs/skill-contract-improvements-shipping-order-brain.md
+      sha256: 4f69c1fc7b2b9489c40f869c3d50a473d54b280dd29371ed808bb9fa48d81dd0
+      bytes: 3323
+      kind: spec
     - path: context/standards/spec-impact-and-config.md
       sha256: 53c5b20b4bb087482373c05f848aade3c77add863ee41c4ea8325e3c535003ea
       bytes: 6799
